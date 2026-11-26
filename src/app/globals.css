@@ -1,26 +1,140 @@
+@import url("https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap");
 @import "tailwindcss";
 
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  --surface: #ffffff;
+  --surface-muted: #fafafa;
+  --surface-soft: #f3f4f6;
+  --primary: #b5121b;
+  --primary-deep: #8b0000;
+  --primary-secondary: #c51d27;
+  --primary-accent: #e63946;
+  --text: #171717;
+  --text-muted: #666666;
+  --border: #e5e5e5;
+  --ring: rgba(181, 18, 27, 0.35);
+  --shadow: 0 10px 30px rgba(23, 23, 23, 0.06);
+  --radius: 1rem;
+}
+
+:root.dark {
+  --background: #121212;
+  --foreground: #f5f5f5;
+  --surface: #1b1b1b;
+  --surface-muted: #171717;
+  --surface-soft: #232323;
+  --primary: #d62832;
+  --primary-deep: #ff4d57;
+  --primary-secondary: #e63946;
+  --primary-accent: #ff6b73;
+  --text: #f5f5f5;
+  --text-muted: #b8b8b8;
+  --border: #303030;
+  --ring: rgba(230, 57, 70, 0.4);
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-soft: var(--surface-soft);
+  --color-primary: var(--primary);
+  --color-primary-deep: var(--primary-deep);
+  --color-primary-secondary: var(--primary-secondary);
+  --color-primary-accent: var(--primary-accent);
+  --color-primary-container: #b5121b;
+  --color-on-primary: #ffffff;
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-border: var(--border);
+  --color-on-surface: var(--on-surface);
+  --color-on-surface-variant: var(--on-surface-variant);
+  --color-surface-container-lowest: var(--surface-container-lowest);
+  --color-surface-container-low: var(--surface-container-low);
+  --color-surface-container: var(--surface-container);
+  --color-surface-container-high: var(--surface-container-high);
+  --color-surface-container-highest: #e5e2e1;
+  --color-outline: var(--outline);
+  --color-outline-variant: var(--outline-variant);
+  --color-primary-fixed: var(--primary-fixed);
+  --color-on-primary-fixed: var(--on-primary-fixed);
+  --color-secondary: var(--secondary);
+  --color-secondary-container: var(--secondary-container);
+  --color-secondary-fixed: var(--secondary-fixed);
+  --color-on-secondary-fixed: var(--on-secondary-fixed);
+  --color-tertiary: var(--tertiary);
+  --color-tertiary-fixed: var(--tertiary-fixed);
+  --color-on-secondary: #ffffff;
+  --color-on-tertiary: #ffffff;
+  --font-sans: var(--font-manrope);
+  --font-display: var(--font-sora);
+  --font-body-md: var(--font-hanken-grotesk);
+  --font-label-sm: var(--font-jetbrains-mono);
+  --font-label-md: var(--font-jetbrains-mono);
+  --font-headline-sm: var(--font-space-grotesk);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+html { scroll-behavior: smooth; }
 body {
   background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  color: var(--text);
+  font-family: var(--font-manrope), system-ui, sans-serif;
+  text-rendering: optimizeLegibility;
+}
+* { border-color: var(--border); }
+::selection { background: rgba(181, 18, 27, 0.18); color: var(--text); }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+.container-shell { width: min(1200px, calc(100% - 2rem)); margin-inline: auto; }
+.section-padding { padding: 5rem 0; }
+@media (min-width: 768px) { .section-padding { padding: 6.5rem 0; } }
+.glass { background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(14px); }
+.bg-grid {
+  background-image: linear-gradient(to right, rgba(181,18,27,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(181,18,27,0.06) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+/* Wallet dashboard additions */
+@keyframes arterialPulse { 0%,100%{transform:scale(1) translate(0,0);opacity:.12} 50%{transform:scale(1.15) translate(-10px,8px);opacity:.28} }
+@keyframes sparklineFlow { 0%{stroke-dashoffset:240} 100%{stroke-dashoffset:0} }
+@keyframes shimmerWave { 0%{background-position:-200% 0} 100%{background-position:200% 0} }
+@keyframes floatGentle { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-5px)} }
+.animate-arterial{animation:arterialPulse 7s ease-in-out infinite}
+.animate-sparkline{stroke-dasharray:240;stroke-dashoffset:240;animation:sparklineFlow 2.8s cubic-bezier(.4,0,.2,1) forwards}
+.animate-float{animation:floatGentle 4.5s ease-in-out infinite}
+.shimmer-text{background:linear-gradient(90deg,var(--text) 0%,var(--primary) 45%,var(--text) 75%);background-size:200% auto;color:transparent;-webkit-background-clip:text;background-clip:text;animation:shimmerWave 6s ease-in-out infinite}
+.dark .shimmer-text{background:linear-gradient(90deg,#f8fafc 0%,#ff5c47 45%,#f8fafc 75%);background-size:200% auto;color:transparent;-webkit-background-clip:text;background-clip:text}
+.crimson-glow-hover{transition:all .3s cubic-bezier(.2,.8,.2,1)}
+.crimson-glow-hover:hover{transform:translateY(-3px);box-shadow:0 12px 28px -6px rgba(181,18,27,.14),0 0 0 1px rgba(181,18,27,.15)}
+.dark .crimson-glow-hover:hover{box-shadow:0 12px 28px -6px rgba(181,18,27,.35),0 0 0 1px rgba(229,57,53,.3)}
+.action-btn-crimson{position:relative;overflow:hidden;transition:all .25s ease}
+.action-btn-crimson::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.22),transparent);transform:translateX(-100%);transition:transform .6s ease}
+.action-btn-crimson:hover::after{transform:translateX(100%)}
+:root{
+  --on-surface: var(--text); --on-surface-variant: #5b403d;
+  --surface-container-lowest: #ffffff; --surface-container-low: #f6f3f2;
+  --surface-container: #f0eded; --surface-container-high: #eae7e7; --surface-container-highest: #e5e2e1;
+  --surface-variant-token: #e5e2e1; --surface-dim: #dcd9d9; --surface-bright: #fcf9f8; --surface-tint: #bb181e;
+  --outline: #906f6c; --outline-variant: #e4beb9;
+  --primary-fixed: #ffdad6; --primary-fixed-dim: #ffb3ac; --on-primary-fixed: #410003; --on-primary-fixed-variant: #93000f; --on-primary-container: #ffc5bf;
+  --secondary: #b52619; --secondary-container: #ff5c47; --secondary-fixed: #ffdad4; --secondary-fixed-dim: #ffb4a8; --on-secondary-fixed: #410000; --on-secondary-fixed-variant: #920703; --on-secondary-container: #610000;
+  --tertiary: #8b001a; --tertiary-container: #b50e29; --tertiary-fixed: #ffdad8; --tertiary-fixed-dim: #ffb3b1; --on-tertiary-fixed: #410007; --on-tertiary-fixed-variant: #92001c; --on-tertiary-container: #ffc4c2;
+  --inverse-surface: #313030; --inverse-on-surface: #f3f0ef; --inverse-primary: #ffb3ac;
+}
+:root.dark{
+  --on-surface:#f8fafc; --on-surface-variant:#94a3b8;
+  --surface-container-lowest:#181b20; --surface-container-low:#121418;
+  --surface-container:#1f232b; --surface-container-high:#262b35; --surface-container-highest:#303540;
+  --surface-variant-token:#303540; --surface-dim:#0d0f12; --surface-bright:#2a2f38; --surface-tint:#ff5c47;
+  --outline:#64748b; --outline-variant:#2d333f;
+  --primary-fixed:rgba(181,18,27,.25); --primary-fixed-dim:#ff8a80; --on-primary-fixed:#ffb3ac; --on-primary-fixed-variant:#ffb3ac; --on-primary-container:#ffd7d3;
+  --secondary:#ff5c47; --secondary-container:#ff5c47; --secondary-fixed:rgba(255,92,71,.2); --secondary-fixed-dim:#ff8a80; --on-secondary-fixed:#ffb4a8; --on-secondary-fixed-variant:#ffb4a8; --on-secondary-container:#fff0ee;
+  --tertiary:#ffb3ac; --tertiary-container:#b50e29; --tertiary-fixed:rgba(181,14,41,.2); --tertiary-fixed-dim:#ff8a80; --on-tertiary-fixed:#ffd7d5; --on-tertiary-fixed-variant:#ffd7d5; --on-tertiary-container:#ffd7d5;
+  --inverse-surface:#f8fafc; --inverse-on-surface:#121418; --inverse-primary:#b5121b;
 }

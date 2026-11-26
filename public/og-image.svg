@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#FDECEC"/></linearGradient>
+    <linearGradient id="r" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#E63946"/><stop offset="55%" stop-color="#B5121B"/><stop offset="100%" stop-color="#8B0000"/></linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="980" cy="315" r="210" fill="url(#r)" opacity="0.12"/>
+  <circle cx="980" cy="315" r="150" fill="url(#r)"/>
+  <g fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M980 210l86 50v110l-86 50-86-50V260z"/><path d="M980 245v150M928 290l52 30 52-30"/>
+  </g>
+  <text x="88" y="270" font-family="Arial, sans-serif" font-size="64" font-weight="700" fill="#171717">Veltrixtoken</text>
+  <text x="88" y="340" font-family="Arial, sans-serif" font-size="34" fill="#666666">Premium digital wallet workspace</text>
+  <rect x="88" y="390" width="240" height="56" rx="28" fill="#B5121B"/>
+  <text x="208" y="426" text-anchor="middle" font-family="Arial, sans-serif" font-size="24" fill="#FFFFFF">Secure • Clear • Modern</text>
+</svg>
