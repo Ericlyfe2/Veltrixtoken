@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ArrowDownRight, ArrowRight, CheckCircle2, LockKeyhole } from "lucide-react";
+import { ArrowRight, LockKeyhole } from "lucide-react";
 import { TRUST_ITEMS } from "./home-data";
+import { HomeWithdrawals } from "./home-withdrawals";
 import styles from "./home.module.css";
 
 export function HomeHero() {
@@ -60,20 +61,7 @@ export function HomeHero() {
             </div>
           </div>
 
-          <div className={`${styles.floatCard} ${styles.floatTop}`}>
-            <span className={styles.floatIcon}>
-              <ArrowDownRight size={20} />
-            </span>
-            <span className={styles.floatCopy}>
-              <span className={styles.floatLabel}>
-                <span className={styles.pingDot} />
-                Sample withdrawal
-              </span>
-              <span className={styles.floatText}>024*****06 withdrew</span>
-              <strong className={styles.floatValue}>GH₵ 2,500.00</strong>
-            </span>
-            <CheckCircle2 className={styles.floatCheck} size={18} />
-          </div>
+          <HomeWithdrawals />
 
           <div className={`${styles.floatCard} ${styles.floatLeft}`}>
             <span className={styles.floatLabel}>Experience</span>

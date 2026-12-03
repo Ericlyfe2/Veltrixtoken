@@ -16,12 +16,74 @@ export const TRUST_ITEMS: { icon: LucideIcon; label: string }[] = [
   { icon: LifeBuoy, label: "Support in one place" },
 ];
 
-export const METRICS = [
-  { label: "Volume cleared (30d)", value: "$42.8M+", detail: "+28.4% vs last period" },
-  { label: "Active wallets", value: "184,200+", detail: "Cross-jurisdiction holders" },
-  { label: "Instant settlement", value: "<1.2s", detail: "Zero mempool bottlenecks" },
-  { label: "Network reliability", value: "99.99%", detail: "Sample figure" },
-] as const;
+type MetricKey = "volume" | "wallets" | "settlement" | "reliability";
+
+export type MetricDefinition = {
+  key: MetricKey;
+  label: string;
+  showsPeriod?: boolean;
+  prefix: string;
+  suffix: string;
+  decimals: number;
+};
+
+export const METRICS: MetricDefinition[] = [
+  { key: "volume", label: "Volume cleared", showsPeriod: true, prefix: "$", suffix: "M+", decimals: 1 },
+  { key: "wallets", label: "Active wallets", prefix: "", suffix: "+", decimals: 0 },
+  { key: "settlement", label: "Instant settlement", prefix: "<", suffix: "s", decimals: 1 },
+  { key: "reliability", label: "Network reliability", prefix: "", suffix: "%", decimals: 2 },
+];
+
+type Snapshot = {
+  short: string;
+  label: string;
+  /** `trend` holds bar heights in percent. */
+  metrics: Record<MetricKey, { value: number; detail: string; trend: number[] }>;
+};
+
+// Made-up figures for the demo. The section must keep its "Illustrative demo data" label.
+export const SNAPSHOTS: Snapshot[] = [
+  {
+    short: "30d",
+    label: "Last 30 days",
+    metrics: {
+      volume: { value: 42.8, detail: "+28.4% vs last period", trend: [35, 42, 48, 55, 61, 70, 82, 95] },
+      wallets: { value: 184200, detail: "Cross-jurisdiction holders", trend: [52, 56, 60, 66, 70, 78, 84, 90] },
+      settlement: { value: 1.2, detail: "Zero mempool bottlenecks", trend: [70, 64, 68, 55, 58, 46, 50, 40] },
+      reliability: { value: 99.99, detail: "Sample figure", trend: [92, 94, 90, 96, 95, 98, 97, 99] },
+    },
+  },
+  {
+    short: "7d",
+    label: "Last 7 days",
+    metrics: {
+      volume: { value: 11.6, detail: "+6.1% vs last period", trend: [60, 45, 72, 50, 66, 80, 58, 74] },
+      wallets: { value: 97450, detail: "Seen this week", trend: [48, 62, 55, 70, 64, 75, 40, 36] },
+      settlement: { value: 0.9, detail: "Quiet network week", trend: [50, 44, 48, 38, 42, 34, 36, 30] },
+      reliability: { value: 99.97, detail: "Sample figure", trend: [96, 98, 97, 84, 95, 98, 99, 97] },
+    },
+  },
+  {
+    short: "24h",
+    label: "Last 24 hours",
+    metrics: {
+      volume: { value: 1.9, detail: "+2.3% vs yesterday", trend: [22, 18, 30, 52, 76, 88, 64, 41] },
+      wallets: { value: 31870, detail: "Seen today", trend: [25, 20, 38, 62, 80, 86, 70, 48] },
+      settlement: { value: 1.4, detail: "Busier than usual", trend: [40, 46, 58, 72, 84, 76, 66, 60] },
+      reliability: { value: 100, detail: "Sample figure", trend: [100, 100, 100, 100, 100, 100, 100, 100] },
+    },
+  },
+  {
+    short: "90d",
+    label: "Last 90 days",
+    metrics: {
+      volume: { value: 118.3, detail: "+41.7% vs last period", trend: [20, 28, 33, 45, 52, 68, 79, 98] },
+      wallets: { value: 246900, detail: "Seen this quarter", trend: [30, 38, 44, 53, 63, 72, 85, 96] },
+      settlement: { value: 1.3, detail: "Quarter-long sample", trend: [82, 76, 70, 72, 60, 56, 52, 48] },
+      reliability: { value: 99.95, detail: "Sample figure", trend: [90, 93, 88, 95, 92, 96, 94, 97] },
+    },
+  },
+];
 
 export const FEATURES: { icon: LucideIcon; title: string; body: string }[] = [
   {
@@ -52,15 +114,15 @@ export const FEATURES: { icon: LucideIcon; title: string; body: string }[] = [
 ];
 
 export const GATEWAYS = [
-  { badge: "MTN", label: "Mobile Money (MTN / Vodafone) - Ghana" },
-  { badge: "SEPA", label: "Direct Bank Wire (Fedwire / SEPA)" },
-  { badge: "ARB", label: "Ethereum Cold Vault (Arbitrum L2)" },
+  { badge: "MTN", label: "MTN / Telecel MoMo" },
+  { badge: "SEPA", label: "Fedwire / SEPA Wire" },
+  { badge: "ARB", label: "Arbitrum L2 Cold Vault" },
 ] as const;
 
 export const TESTIMONIALS = [
   {
     quote:
-      "VeltrixToken made off-ramping into Mobile Money frictionless. No pending queues, no support tickets. GH₵ 2,500 settles into my merchant phone in under ten seconds.",
+      "Veltrixtoken made off-ramping into Mobile Money frictionless. No pending queues, no support tickets. GH₵ 2,500 settles into my merchant phone in under ten seconds.",
     initials: "KA",
     name: "Kwame A.",
     role: "Cross-border trader, Accra",
@@ -81,41 +143,23 @@ export const TESTIMONIALS = [
   },
 ] as const;
 
+// Only link to pages that contain what the label promises.
 export const FOOTER_COLUMNS = [
   {
-    title: "Products",
+    title: "Product",
     links: [
       { label: "Web Wallet", href: "/wallet" },
-      { label: "Vault Protocol", href: "/services" },
-      { label: "Live Bridge", href: "/services" },
-      { label: "API Engine", href: "/services" },
+      { label: "Transactions", href: "/transactions" },
+      { label: "Services", href: "/services" },
+      { label: "Pricing", href: "/pricing" },
     ],
   },
   {
     title: "Help",
     links: [
       { label: "About the Demo", href: "/about" },
-      { label: "Services", href: "/services" },
-      { label: "Contact", href: "/contact" },
       { label: "FAQ", href: "/faq" },
-    ],
-  },
-  {
-    title: "Legal",
-    links: [
-      { label: "Privacy Policy", href: "/about" },
-      { label: "Terms of Use", href: "/about" },
-      { label: "Regulatory Notes", href: "/about" },
-      { label: "Disclosures", href: "/about" },
-    ],
-  },
-  {
-    title: "Community",
-    links: [
-      { label: "Developer Hub", href: "/services" },
-      { label: "Governance", href: "/about" },
-      { label: "Discord Channel", href: "/contact" },
-      { label: "Protocol Status", href: "/services" },
+      { label: "Contact", href: "/contact" },
     ],
   },
 ] as const;

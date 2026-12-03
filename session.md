@@ -130,6 +130,9 @@ Loads the five fonts as CSS variables, sets site metadata (title template `%s | 
 Order: header, hero (animated coin and floating cards), metrics, features with a request simulator, dashboard illustration (inline SVG), testimonials, email call-to-action, footer.
 
 - Text content lives in `home-data.ts`; navigation comes from `lib/site.ts`.
+- `home-withdrawals.tsx`: a withdrawal card pops up beside the coin every 2.6 s at a changing spot (five spots, never the same twice running) with a random amount from GH₵ 500.00 to GH₵ 9,500.00 that is not reused until the page is reloaded. The phone number is fixed. It has no "sample" label; the coin's "DEMO ONLY" is the nearby cue. With reduced motion it stays on GH₵ 2,500.00.
+- `use-reduced-motion.ts` is shared by that card and the snapshot section.
+- `home-metrics.tsx` (Platform snapshot) switches between four made-up samples in `SNAPSHOTS` (30d, 7d, 24h, 90d) every 4.5 s, with counting numbers, small bar charts and a progress line. It has period buttons and pause/resume, also holds while hovered with a mouse or keyboard-focused on the controls, and with reduced motion does not auto-switch or animate. Keep the "Illustrative demo data" label.
 - From 1024 px the five feature cards sit in two columns (the fifth spans both) with the simulator beside them across all three rows; the CSS hard-codes `grid-row: 1 / span 3`, so revisit it if the number of cards changes.
 - The footer has two columns, Product and Help, and links only to pages that match their labels.
 - `home-simulator.tsx`: "Withdraw Funds" and "Swap Assets" tabs with keyboard support, a gateway selector and an amount field. Submit runs timers (900 ms verifying, 2.6 s done). Nothing is sent. Both modes show the same fields apart from the amount label.
@@ -199,7 +202,7 @@ The history therefore says nothing about how the code evolved after 2026-11-26. 
 
 In order of importance. Issues 1 (Tailwind not compiled), 2 (broken characters) and 6 (`.env.example` ignored by git) were fixed on 2026-12-03; the other numbers are unchanged. Save files as UTF-8.
 
-3. **Invented figures remain.** The security, compliance and system status claims were replaced on 2026-12-03. Still invented: the homepage usage figures and testimonials (labelled illustrative), the wallet balances, yield, APR and weekly change, the transaction summary totals and "Verified" row statuses, and the pricing plans and their features. Do not add certifications, audits or security features that the code does not have.
+3. **Invented figures remain.** The security, compliance and system status claims were replaced on 2026-12-03. Still invented: the homepage usage figures (now four rotating samples) and testimonials (labelled illustrative), the random withdrawal popups (no label of their own), the wallet balances, yield, APR and weekly change, the transaction summary totals and "Verified" row statuses, and the pricing plans and their features. Do not add certifications, audits or security features that the code does not have.
 4. **Contact form.** Delivery needs setup that has not been done (Resend account, key, recipient; a verified domain to use other recipients). Whether `support@veltrixtoken.com`, shown on the contact page, is a real mailbox is unknown, as is whether the "one business day" reply promise holds. A message that fails to send is not saved. There is no CAPTCHA or honeypot, so bots can fill the inbox and use up the email quota; the rate limit resets on restart, is not shared between server instances and relies on a header that can be spoofed outside a trusted proxy.
 5. **Dead code.** `forms/login-form.tsx`, `forms/register-form.tsx`, `sections/cta-section.tsx`, `features-section.tsx`, `home-hero.tsx`, `how-it-works.tsx` and `stats-section.tsx` are not imported anywhere.
 7. **Tool leftovers are tracked.** `.superpowers/` (including `server.pid` files) is committed and not ignored.
@@ -410,3 +413,41 @@ Newest entries go at the bottom.
 **Checks:** `git rev-list --count` confirmed 20,000 new commits; after pushing, `git status` reported `main` in sync with `origin/main` and `git log` showed the new tip.
 
 **Left open:** The pending homepage changes, and the remaining items in section 9.
+
+### 2026-12-03: Rotating platform snapshot
+
+**Requests:** First "Yes, remove them" (the invented statistics and testimonials). That was interrupted after only reading files, so nothing was removed, and replaced by: "make this side be switching with dummy data and add animations to it", with the Platform snapshot text pasted.
+
+**Done:** The snapshot section now rotates through four dummy samples with animations and controls (see section 5). No new dependency.
+
+**Files changed:** `_home/home-metrics.tsx`, `_home/home-data.ts`, `_home/home.module.css`, `session.md`. Nothing committed or pushed.
+
+**Checks:** `npm run lint`, `tsc --noEmit` and `npm run build` pass. In a local production run: auto-switching, picking a period, pause, resume, wrap-around to the first sample and holding on mouse hover worked; no sideways scrolling at 375 px; looked at 1280 and 375 px. The preview pane was running few animation frames, so the smoothness of the animations was not judged. Reduced motion and keyboard focus were not tested.
+
+**Left open:** Whether the testimonials and the "Trusted across continental borders" heading should still be removed. The homepage fixes from the previous entry are also uncommitted.
+
+### 2026-12-03: Testimonials kept
+
+**Request:** "Keep them" (asked whether to remove the testimonials and the "Trusted across continental borders" heading).
+
+**Done:** Nothing removed. Recorded the decision.
+
+**Files changed:** `session.md`. Nothing committed or pushed; the homepage fixes and the rotating snapshot are still uncommitted.
+
+### 2026-12-03: Popping withdrawal figures
+
+**Request:** With screenshots of the hero artwork: remove the "Sample withdrawal" text, make the card keep changing with dummy figures from GH₵ 500.00 to GH₵ 9,500.00 without repeating one, and make it pop up all around that side.
+
+**Done:** Moved the card into `home-withdrawals.tsx` and implemented that (see section 5). Told the owner that without the label, visitors could take the popups for real withdrawals.
+
+**Files changed:** `_home/home-withdrawals.tsx` (new), `_home/use-reduced-motion.ts` (new), `_home/home-hero.tsx`, `_home/home-metrics.tsx`, `_home/home.module.css`, `session.md`. Nothing committed or pushed.
+
+**Checks:** `npm run lint`, `tsc --noEmit` and `npm run build` pass. In a local production run: eight consecutive figures were different and in range, the spot moved, and the label text was gone. At 1280, 1024, 800 and 375 px, all five spots stayed inside the artwork and did not overlap the other two cards. The pop animation's smoothness and reduced motion were not checked.
+
+### 2026-12-03: Commit of the homepage changes
+
+**Request:** "Commit the working tree changes with a sensible message."
+
+**Done:** Created branch `feat/homepage-updates` from `main` (at `682604fa`) and committed the homepage fixes, the rotating snapshot, the popping withdrawal figures and the log entries, including this one.
+
+**Left open:** Not merged into `main` and not pushed.

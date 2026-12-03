@@ -696,9 +696,62 @@
   box-shadow: var(--shadow-float);
 }
 
-.floatTop {
+/* Withdrawal figures that pop up at changing spots around the coin. */
+.popCard {
+  pointer-events: none;
+  white-space: nowrap;
+  animation: popCycle ease-in-out both;
+}
+
+.popTopRight {
   top: 0;
   right: 0;
+}
+
+.popTopLeft {
+  top: 0;
+  left: 0;
+}
+
+.popTopCenter {
+  top: 8%;
+  right: 0;
+  left: 0;
+  width: max-content;
+  margin-inline: auto;
+}
+
+.popRight {
+  top: 55%;
+  right: 0;
+}
+
+.popBottomLeft {
+  bottom: var(--space-s);
+  left: 0;
+}
+
+@keyframes popCycle {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.7);
+  }
+
+  12% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.05);
+  }
+
+  20%,
+  86% {
+    opacity: 1;
+    transform: none;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.92);
+  }
 }
 
 .floatLeft {
@@ -791,6 +844,56 @@
   margin-bottom: var(--space-s);
 }
 
+.metricControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+  margin-bottom: var(--space-s);
+}
+
+.periodList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3xs);
+}
+
+.periodButton {
+  position: relative;
+  display: inline-flex;
+  min-width: var(--target);
+  min-height: var(--target);
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: var(--hairline) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.periodButton[aria-pressed="true"] {
+  border-color: var(--accent-fill);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+/* Fills while the current sample is waiting to switch. */
+.periodProgress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: var(--accent-fill);
+  transform-origin: left;
+  animation: periodFill linear forwards;
+}
+
 .metricGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -804,6 +907,15 @@
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow-contact);
+  animation: metricRise 0.6s var(--ease-out) backwards;
+  transition: transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.metricCard:hover {
+  border-color: var(--accent-fill);
+  box-shadow: var(--shadow-float);
+  transform: translateY(-3px);
 }
 
 .metricLabel {
@@ -821,10 +933,60 @@
   font-family: var(--font-display);
   font-size: var(--step-2);
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;
 }
 
+.metricBars {
+  display: flex;
+  height: 2.25rem;
+  align-items: flex-end;
+  gap: 3px;
+  margin: var(--space-2xs) 0 0;
+}
+
+.metricBar {
+  flex: 1;
+  border-radius: 2px 2px 0 0;
+  background: var(--accent-fill);
+  opacity: 0.35;
+  transform-origin: bottom;
+  animation: barGrow 0.8s var(--ease-out) backwards;
+  transition: height 0.6s var(--ease-out);
+}
+
+.metricBar:last-child {
+  opacity: 1;
+}
+
+@keyframes metricRise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes detailSwap {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes barGrow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes periodFill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
 .metricDetail {
+  animation: detailSwap 0.45s var(--ease-out);
   display: flex;
   align-items: center;
   gap: var(--space-3xs);
@@ -1326,7 +1488,8 @@
   gap: var(--space-l);
   padding: var(--space-xl);
   border-radius: var(--radius);
-  background: linear-gradient(120deg, var(--accent-text), var(--accent-fill));
+  /* Fixed deep red start: the dark theme's accent text is too pale behind white text. */
+  background: linear-gradient(120deg, #8c000e, var(--accent-fill));
   color: #ffffff;
   box-shadow: var(--shadow-float);
 }
@@ -1570,13 +1733,14 @@
     grid-column: span 2;
   }
 
+  /* An odd last feature card fills its row instead of leaving a hole. */
+  .featureCard:nth-child(odd):nth-last-child(2) {
+    grid-column: span 2;
+  }
+
   .textLink,
   .primaryLink {
     display: inline-flex;
-  }
-
-  .footerLinks {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .mobileNavList {
@@ -1636,12 +1800,15 @@
     align-items: end;
   }
 
+  /* Feature cards in two columns, with the simulator beside all three rows. */
   .featureGrid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr);
+    align-items: stretch;
   }
 
   .simulator {
-    grid-column: auto;
+    grid-column: 3;
+    grid-row: 1 / span 3;
   }
 
   .showcaseCard {
@@ -1676,9 +1843,19 @@
     padding: var(--space-2xs);
   }
 
-  .floatTop {
+  .popTopRight,
+  .popTopLeft {
     top: var(--space-2xs);
-    right: 0;
+  }
+
+  /* On narrow screens this spot would cover the lower right card. */
+  .popBottomLeft {
+    top: 57%;
+    bottom: auto;
+  }
+
+  .popRight {
+    top: 57%;
   }
 
   .floatLeft {
@@ -1724,14 +1901,24 @@
   .submitButton,
   .textLinkButton,
   .ctaButton,
-  .footerLink {
+  .footerLink,
+  .periodButton,
+  .metricCard {
     transition-duration: 0.01ms;
+  }
+
+  .metricCard,
+  .metricDetail,
+  .metricBar {
+    animation: none;
+    transition: none;
   }
 
   .pulseDot::after,
   .pingDot::after,
   .artRingPulse,
-  .spinner {
+  .spinner,
+  .popCard {
     animation: none;
   }
 }
