@@ -2,6 +2,16 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  turbopack: {
+    rules: {
+      // Only the global stylesheet uses Tailwind. A "*.css" rule would also
+      // rename *.module.css files and stop them being treated as CSS Modules.
+      "globals.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
+  },
   images: {
     formats: ["image/avif", "image/webp"],
   },

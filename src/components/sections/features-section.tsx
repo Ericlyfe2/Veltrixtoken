@@ -16,7 +16,7 @@ export function FeaturesSection() {
   return (
     <section className="section-padding">
       <div className="container-shell">
-        <Reveal><SectionHeading eyebrow="Why Veltrixtoken" title="Everything you need in a refined wallet workspace" description="Built around clarity, trust, and speed � with the polish users expect from a modern digital product." /></Reveal>
+        <Reveal><SectionHeading eyebrow="Why Veltrixtoken" title="Everything you need in a refined wallet workspace" description="Built around clarity, trust, and speed — with the polish users expect from a modern digital product." /></Reveal>
         <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {features.map((f, i) => (
             <Reveal key={f.title} delay={i * 0.05}>

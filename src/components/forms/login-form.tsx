@@ -69,7 +69,7 @@ export function LoginForm() {
               </div>
             </form>
             <p className="mt-6 text-sm text-text-muted">New to Veltrixtoken? <Link href="/auth/register" className="font-semibold text-primary hover:underline">Create your account</Link></p>
-            <p className="mt-4 text-xs text-text-muted">Protected member access � Veltrixtoken</p>
+            <p className="mt-4 text-xs text-text-muted">Protected member access • Veltrixtoken</p>
           </Card>
         </div>
       </section>

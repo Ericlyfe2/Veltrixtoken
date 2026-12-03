@@ -37,14 +37,14 @@ export function SiteFooter() {
           <h3 className="text-sm font-semibold uppercase tracking-[0.16em] text-text">Contact</h3>
           <ul className="mt-4 space-y-3 text-sm text-text-muted">
             <li>{siteConfig.email}</li>
-            <li>Mon�Fri, 9:00�18:00 UTC</li>
+            <li>Mon–Fri, 9:00–18:00 UTC</li>
             <li>Secure member support</li>
           </ul>
         </div>
       </div>
       <div className="border-t border-border">
         <div className="container-shell flex flex-col gap-2 py-5 text-sm text-text-muted sm:flex-row sm:items-center sm:justify-between">
-          <p>� {new Date().getFullYear()} Veltrixtoken. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} Veltrixtoken. All rights reserved.</p>
           <p>Built as an original product experience inspired by modern wallet interfaces.</p>
         </div>
       </div>

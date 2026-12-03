@@ -1,0 +1,282 @@
+# Veltrixtoken: Project Understanding and Session Log
+
+This file has two parts:
+
+1. **Project understanding** (sections 1 to 11): how the project works. Keep it current when the code changes.
+2. **Session log** (section 12): a dated record of everything done in the project. Add to it, don't rewrite it.
+
+Last updated: 2026-12-03
+
+---
+
+## 1. What the project is
+
+Veltrixtoken is a **front-end demo of a digital wallet website**, themed in crimson and white with light and dark modes. It has a marketing site, sign-in and registration screens, a wallet dashboard, a transaction history screen and a contact form, and it is set up as an installable web app (PWA).
+
+It is a demo, not a financial product:
+
+- No database, no real authentication, no blockchain, no payment provider, no email delivery.
+- All balances, transactions, metrics and testimonials are hard-coded sample data.
+- The only server code is one API route for the contact form.
+
+- Repository root: `veltrixtoken-site/` (the parent folder `Veltrixtoken/` is not part of the repository)
+- Remote: `https://github.com/Ericlyfe2/Veltrixtoken.git`, branch `main`
+- Intended deployment: Vercel, at `https://veltrixtoken.vercel.app` (whether it is actually live has not been checked)
+- The README says `https://blexx.site/index.php` was used for layout inspiration only.
+
+## 2. Technology
+
+| Area | Choice |
+|---|---|
+| Framework | Next.js 16.4.6 (App Router, Turbopack) |
+| UI | React 19.3.0, TypeScript 5 (strict) |
+| Styling | CSS Modules for home, auth and wallet. Tailwind CSS 4.3.3 for the other screens, compiled by `@tailwindcss/turbopack` through a rule in `next.config.ts` that applies to `globals.css` only |
+| Animation | Framer Motion 14 (`Reveal` component), plus CSS keyframes |
+| Forms | React Hook Form + Zod 4 |
+| Icons | Lucide React. The transactions screen uses Google's Material Symbols font |
+| Fonts | `next/font/google`: Manrope, Sora, Space Grotesk, Hanken Grotesk, JetBrains Mono |
+| Local tools seen | Node 24.19.0, npm 11.17.0 |
+
+`AGENTS.md` warns that this Next.js version has breaking changes. Read the relevant guide in `node_modules/next/dist/docs/` before writing code.
+
+### Commands
+
+```powershell
+npm run dev
+```
+
+```powershell
+npm run lint
+```
+
+```powershell
+npm run build
+```
+
+```powershell
+npm start
+```
+
+There is no test suite and no CI configuration.
+
+## 3. Folder layout
+
+```
+veltrixtoken-site/
+├── AGENTS.md              Rules for AI coding agents
+├── README.md              Setup and deployment notes
+├── session.md             This file
+├── next.config.ts         Tailwind loader rule, security headers, image formats
+├── eslint.config.mjs      Next core-web-vitals + TypeScript rules
+├── tsconfig.json          Path alias @/* -> src/*
+├── .env.example           Sample variables (not tracked by git, see issue 6)
+├── .superpowers/          Leftover files from a brainstorming tool (tracked by git)
+├── public/                sw.js, og-image.svg, icons/
+└── src/
+    ├── app/               Routes
+    │   ├── _home/         Private folder: homepage components + home.module.css
+    │   ├── api/contact/   The only API route
+    │   └── ...            One folder per page
+    ├── components/
+    │   ├── auth/          AuthPortal (sign in and register)
+    │   ├── wallet/        Wallet dashboard, data, CSS module
+    │   ├── transactions/  Transactions dashboard and data
+    │   ├── layout/        PageShell, header, footer, theme provider
+    │   ├── forms/         Contact form (login and register forms are unused)
+    │   ├── sections/      FAQ accordion (the other sections are unused)
+    │   ├── ui/            ButtonLink, Card, Reveal, SectionHeading
+    │   └── pwa/           Service worker registration
+    └── lib/               site.ts (name, nav), utils.ts (cn), validation.ts (contact schema)
+```
+
+Outside the repository, the parent folder holds screenshots (`*.png`) and `.playwright-mcp/` logs from browser checks dated 2026-11-24.
+
+## 4. Routes
+
+| Route | Source | Layout and styling | What it shows |
+|---|---|---|---|
+| `/` | `app/page.tsx` → `_home/home-page.tsx` | Own header/footer, CSS Module | Landing page |
+| `/wallet` | `components/wallet/wallet-dashboard.tsx` | Own header/footer, CSS Module | Wallet dashboard |
+| `/transactions` | `components/transactions/transactions-dashboard.tsx` | `PageShell`, Tailwind | Transaction history |
+| `/auth/login` | `components/auth/auth-portal.tsx` (`mode="signin"`) | Own layout, CSS Module | Sign in |
+| `/auth/register` | same component (`mode="register"`) | Own layout, CSS Module | Create account |
+| `/about` | `app/about/page.tsx` | `PageShell`, Tailwind | Mission and values |
+| `/services` | `app/services/page.tsx` | `PageShell`, Tailwind | Six service cards |
+| `/pricing` | `app/pricing/page.tsx` | `PageShell`, Tailwind | Starter $0, Professional $19, Business $49 |
+| `/faq` | `app/faq/page.tsx` | `PageShell`, Tailwind | Accordion of six questions |
+| `/contact` | `app/contact/page.tsx` (server-rendered on demand) | `PageShell`, Tailwind | Contact details and form; accepts `?subject=` |
+| `/offline` | `app/offline/page.tsx` | Tailwind | Offline fallback |
+| 404 | `app/not-found.tsx` | Tailwind | Not found |
+| `POST /api/contact` | `app/api/contact/route.ts` | n/a | Contact submissions |
+| `/manifest.webmanifest`, `/robots.txt`, `/sitemap.xml` | `manifest.ts`, `robots.ts`, `sitemap.ts` | n/a | Metadata files |
+
+## 5. How each part works
+
+### Root layout (`app/layout.tsx`)
+Loads the five fonts as CSS variables, sets site metadata (title template `%s | Veltrixtoken`, Open Graph, Twitter, icons, theme colour `#B5121B`), wraps everything in `ThemeProvider` and mounts `PWARegister`. The base URL is hard-coded.
+
+### Tailwind setup
+- `next.config.ts` runs `@tailwindcss/turbopack` on `globals.css`. Do not widen the rule to `*.css` as the package README shows: its `as` setting renames `*.module.css` files and breaks the build.
+- If another stylesheet needs Tailwind directives, add a rule for it.
+- A remote CSS `@import` in `globals.css` is dropped from the compiled output. Load remote stylesheets with a `<link>` instead, as `app/transactions/page.tsx` does for Material Symbols.
+
+### Theme
+- `ThemeProvider` reads `localStorage["vt-theme"]`, falling back to the system preference, and toggles the `dark` class on `<html>`.
+- Home and auth screens copy the value into a `data-theme` attribute that their CSS Modules key off. They render light until mounted, to avoid hydration mismatches.
+- Global colour tokens are in `app/globals.css` (`:root` and `:root.dark`).
+- **The wallet dashboard keeps its own theme state.** It starts light, ignores the saved choice and does not save its own.
+
+### Homepage (`app/_home/`)
+Order: header, hero (animated coin and floating cards), metrics, features with a request simulator, dashboard illustration (inline SVG), testimonials, email call-to-action, footer.
+
+- Text content lives in `home-data.ts`; navigation comes from `lib/site.ts`.
+- `home-simulator.tsx`: "Withdraw Funds" and "Swap Assets" tabs with keyboard support, a gateway selector and an amount field. Submit runs timers (900 ms verifying, 2.6 s done). Nothing is sent. Both modes show the same fields apart from the amount label.
+- `home-cta.tsx`: the email form only shows "Demo signup only".
+- Metrics and testimonials carry "Illustrative demo" badges.
+
+### Auth portal (`components/auth/auth-portal.tsx`)
+One component for both modes. Fields: name (register only), email or "Sovereign ID" (`0x` plus at least 6 hex characters), password (at least 6 characters). Validation is local, then a 1.2 s timer shows a demo success message. The passkey, Web3 wallet and Google buttons, "Forgot keyphrase?" and the policy links only show messages. "Remember terminal" is not stored. Nothing leaves the browser and no session is created.
+
+### Wallet dashboard (`components/wallet/`)
+- Data in `wallet-data.ts`: four assets (VTX, BTC, ETH, USDT), three deposit protocols (Ethereum L1, Arbitrum, GH₵ mobile money), three starting transactions.
+- Net worth card with a hide-balance toggle; Deposit, Withdraw, Send and Stake buttons open a native `<dialog>` that validates and simulates a transfer.
+- Asset cards with generated sparklines or a progress bar.
+- Deposit terminal with protocol tabs, a decorative (not scannable) QR drawing and a copy-address button.
+- Transaction panel: "Sign Request" marks the pending item settled in local state; "Export Audit (.CSV)" downloads what is on screen.
+- The user "Alex Vance", the balances and the status labels are fixed text. Footer entries are plain text, not links.
+
+### Transactions (`components/transactions/`)
+Seven sample rows in `transaction-data.ts`. Category filters, text search, pagination (7 per page), an "Audit Receipt" inspector for the selected row, hash copying, CSV export and a "New Settlement" modal. "View On Explorer", "Download PDF Proof" and "Verify Merkle Tree" only show a toast. Summary cards are fixed text and are not calculated from the rows.
+
+### Contact form and API
+1. `components/forms/contact-form.tsx` validates with `contactSchema` (name 2–80, valid email, subject 3–120, message 10–2000).
+2. It posts JSON to `/api/contact`.
+3. The route limits each IP (from `x-forwarded-for`) to 5 requests per minute, using an in-memory map, then validates again with the same schema.
+4. On success it writes the submission to the server log with `console.info` and returns a success message. **Nothing is stored or emailed**, although the reply says "We'll get back to you soon".
+
+### PWA
+- `components/pwa/pwa-register.tsx` registers `public/sw.js`.
+- The worker (cache `veltrixtoken-v1`) precaches `/`, `/offline`, the manifest and icons. Page loads are network-first with cached or offline fallback; static assets are cache-first; other same-origin GETs are network-first.
+- Icons are SVG only.
+
+### Security headers (`next.config.ts`)
+`X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options: SAMEORIGIN`, `Permissions-Policy`, no `X-Powered-By`, and no caching for `sw.js`. There is no Content-Security-Policy.
+
+## 6. Environment variables
+
+`.env.example` lists `NEXT_PUBLIC_SITE_URL` and optional `CONTACT_TO_EMAIL`, `RESEND_API_KEY`, `DATABASE_URL`, `AUTH_SECRET`. **No code reads any of them.** The site URL is hard-coded in `app/layout.tsx`, `app/robots.ts`, `app/sitemap.ts` and `lib/site.ts`.
+
+## 7. Git history
+
+`main` has 40,003 commits (work from 2026-12-03 was committed separately on branch `fix/tailwind-and-characters`):
+
+| Commits | Content |
+|---|---|
+| "Initial commit from Create Next App" (2026-11-24) | Starter project |
+| "Build Veltrixtoken site pages and auth portal" (2026-11-26) | All current site code |
+| 40,001 later commits (2026-12-01 to 2026-12-02): one "refresh repository commit history" and 40,000 "expand commit history" | **No file changes.** They all share one file tree |
+
+The history therefore says nothing about how the code evolved after 2026-11-26. The filler commits also make `git log` noisy. Removing them would mean rewriting history and force-pushing, which should only be done on explicit request.
+
+## 8. Health check (2026-12-03)
+
+| Check | Result |
+|---|---|
+| `tsc --noEmit` | Passes |
+| `npm run lint` | Passes |
+| `npm run build` | Succeeds with no warnings (after the Tailwind fix) |
+| Visual check of the production build | Home, wallet, sign in, transactions, about, pricing and contact looked styled. Services, FAQ, register, offline, 404 and mobile widths not checked |
+| `npm run dev` | Not checked since the Tailwind fix |
+| Contact API called at runtime | Not done |
+
+## 9. Known issues
+
+In order of importance. Issues 1 (Tailwind not compiled) and 2 (broken characters) were fixed on 2026-12-03; the other numbers are unchanged. Save files as UTF-8.
+
+3. **Claims that could mislead if the site is public.** "SOC2 Type II", "256-Bit TLS", "Zero-Knowledge", "$42.8M+ volume", "184,200+ wallets", "ALL SYSTEMS OPERATIONAL" and similar are invented demo text. Some screens label this; the wallet dashboard mostly does not. The FAQ says this is not a financial institution.
+4. **Contact form.** Messages are only logged, including name, email and message text. The rate limit resets on restart, is not shared between server instances, never prunes old entries and relies on a header that can be spoofed outside a trusted proxy.
+5. **Dead code.** `forms/login-form.tsx`, `forms/register-form.tsx`, `sections/cta-section.tsx`, `features-section.tsx`, `home-hero.tsx`, `how-it-works.tsx` and `stats-section.tsx` are not imported anywhere.
+6. **`.env.example` is ignored by git** because of the `.env*` rule, so the README's setup step fails on a fresh clone.
+7. **Tool leftovers are tracked.** `.superpowers/` (including `server.pid` files) is committed and not ignored.
+8. **Inconsistencies.**
+   - The wallet theme is separate from the site theme.
+   - There are three different header/footer designs (home, wallet, `PageShell`).
+   - The pricing page links to `/auth/register?plan=professional`, but the auth portal ignores `plan`.
+   - The wallet footer says © 2025; the home footer says © 2026.
+9. **Transactions screen.** The date-range button changes its label but filters nothing. The hidden settlement modal stays in the page, so its fields can probably still be reached by keyboard.
+10. **Wallet transfer dialog.** "Use max" always fills 96000 whatever asset is selected, and there is no balance check.
+11. **Service worker.** It caches every same-origin GET with a fixed cache name and no size limit, and is registered in development too.
+
+## 10. What a real product would still need
+
+Authentication and sessions, a database, a real wallet or payment integration with the required licensing and compliance, email delivery for contact messages, legal pages (the footer legal links point to `/about`), tests and CI.
+
+## 11. How to keep this file up to date
+
+- After any task: add an entry to the session log below (date, request, what was done, files changed, checks run, anything left open).
+- If the task changed how the project works, update sections 1 to 10 too. Remove fixed issues from section 9 and mention the fix in the log.
+- `AGENTS.md` carries this rule so later AI sessions follow it.
+
+---
+
+## 12. Session log
+
+Newest entries go at the bottom.
+
+### 2026-12-03: Project review and creation of this file
+
+**Request:** Read the project, understand it, explain it in `session.md`, and record all further work there.
+
+**Done:**
+- Read the configuration files, `README.md`, `AGENTS.md`, the routes, components, libraries, service worker and global CSS. The three large CSS Module files were only sampled (theme tokens and breakpoints).
+- Inspected git history, text encoding, unused imports and ignored files.
+- Ran the type check, lint and production build (results in section 8).
+- Wrote this file.
+- Added a "Session log" rule to `AGENTS.md`.
+
+**Files changed:** `session.md` (new), `AGENTS.md` (rule added). The build also refreshed the ignored `.next/` folder. No application code was changed. Nothing was committed or pushed.
+
+**Left open:** All issues in section 9, starting with the Tailwind setup.
+
+### 2026-12-03: Tailwind fix
+
+**Request:** "Yes, fix Tailwind" (issue 1 from the review above).
+
+**Done:**
+- Added a Turbopack rule in `next.config.ts` that runs the already-installed `@tailwindcss/turbopack` loader. No new packages.
+- First tried the package README's `*.css` rule. The build failed because it renamed the CSS Module files, so the rule was narrowed to `globals.css`.
+- With Tailwind compiling, the Material Symbols `@import` in `globals.css` no longer reached the browser and icons on `/transactions` showed as words. Removed the `@import` and added a `<link>` in `app/transactions/page.tsx`, with one ESLint line disabled (a Pages Router font rule).
+- Built, linted and type-checked: all pass with no warnings.
+- Ran the production build on port 3123 and checked pages in the in-app browser (coverage in section 8). The browser pane was not running animation frames, so content wrapped in `Reveal` stayed faded there; for the pricing and contact screenshots it was forced visible in the page only. Scroll-in animations are therefore not verified.
+- Created `.claude/launch.json` to start that preview server, then removed it. Deleted and rebuilt the ignored `.next/` folder.
+
+**Files changed:** `next.config.ts`, `src/app/globals.css`, `src/app/transactions/page.tsx`, `session.md`. Nothing committed or pushed.
+
+**Noticed:** The broken characters (issue 2) are visible on the contact and transactions pages. At 1280 px wide the transactions table is cut off on the right and has to be scrolled sideways to reach the Inspector column.
+
+**Left open:** Issues 2 to 11 in section 9.
+
+### 2026-12-03: Broken character fix
+
+**Request:** "Yes, fix them" (issue 2, the broken characters).
+
+**Done:**
+- Replaced the broken characters with the evidently intended ones: `GH₵`, em and en dashes, apostrophes, `©`, bullets, and `→` in the swap amount. These were inferred from context.
+- Converted the bad bytes in `public/og-image.svg` to UTF-8 bullets. Once readable, its label overflowed the red pill, so the pill was widened and the text re-centred.
+- Used a one-off script in the session scratchpad that checks the expected number of matches in each file.
+- Confirmed no replacement characters, `GH?` or invalid UTF-8 remain in `src/` and `public/`. Lint, type check and build pass.
+- In a local production run, fetched the about, contact, transactions and 404 pages and the SVG and found no broken characters; looked at the transactions page and the sharing image. Used a temporary `.claude/launch.json`, then removed it.
+
+**Files changed:** `about/page.tsx`, `contact/page.tsx`, `not-found.tsx`, `layout/site-footer.tsx`, `forms/login-form.tsx`, `sections/features-section.tsx`, `transactions/transaction-data.ts`, `transactions/transactions-dashboard.tsx`, `public/og-image.svg`, `session.md`. Nothing committed or pushed.
+
+**Noticed:** The CSV exports have no UTF-8 byte order mark, so Excel may show `₵` wrongly (not tested). The sharing image is an SVG, which many social sites do not display as a preview.
+
+**Left open:** Issues 3 to 11 in section 9.
+
+### 2026-12-03: Commit
+
+**Request:** "Commit the working tree changes with a sensible message."
+
+**Done:** Created branch `fix/tailwind-and-characters` from `main` and committed all pending changes there: the Tailwind fix, the broken character fix, the `AGENTS.md` rule and this file.
+
+**Left open:** The branch is not pushed or merged into `main`. Issues 3 to 11 in section 9.

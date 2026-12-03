@@ -42,7 +42,7 @@ export const transactions: TxRow[] = [
     hashShort: "0x7f9a...8831",
     assetLabel: "MoMo Cedis",
     assetTone: "secondary",
-    assetSymbol: "GH?",
+    assetSymbol: "GH₵",
     amount: "-2,500.00",
     amountUnit: "GHS",
     amountDirection: "out",
@@ -51,7 +51,7 @@ export const transactions: TxRow[] = [
     timestampLabel: "Today, 14:32",
     isoDate: "2026-11-24T14:32:09Z",
     categories: ["withdrawals", "momo"],
-    inspector: { amount: "-GH? 2,500.00", type: "MOMO Payout", asset: "GHS (Mobile Money)", recipient: "MTN MoMo: 024*****06", fee: "$0.42 (12 Gwei)", time: "Today, 14:32:09 UTC", proof: "0x892a014bc9123feaa09142bfae01924bbceee981240", status: "Verified withdrawal" },
+    inspector: { amount: "-GH₵ 2,500.00", type: "MOMO Payout", asset: "GHS (Mobile Money)", recipient: "MTN MoMo: 024*****06", fee: "$0.42 (12 Gwei)", time: "Today, 14:32:09 UTC", proof: "0x892a014bc9123feaa09142bfae01924bbceee981240", status: "Verified withdrawal" },
   },
   {
     id: "tx2",
@@ -72,7 +72,7 @@ export const transactions: TxRow[] = [
     timestampLabel: "Today, 12:11",
     isoDate: "2026-11-24T12:11:45Z",
     categories: ["swaps"],
-    inspector: { amount: "Swap: 15,000 USDT ? 5.84 ETH", type: "Uniswap v3 Swap", asset: "USDT / ETH", recipient: "Veltrix Token Router", fee: "$4.18 (21 Gwei)", time: "Today, 12:11:45 UTC", proof: "0x64aa901c2be1223400ddee43", status: "Completed" },
+    inspector: { amount: "Swap: 15,000 USDT → 5.84 ETH", type: "Uniswap v3 Swap", asset: "USDT / ETH", recipient: "Veltrix Token Router", fee: "$4.18 (21 Gwei)", time: "Today, 12:11:45 UTC", proof: "0x64aa901c2be1223400ddee43", status: "Completed" },
   },
   {
     id: "tx3",
@@ -168,7 +168,7 @@ export const transactions: TxRow[] = [
     hashShort: "0x40bc...2180",
     assetLabel: "Voda Cash",
     assetTone: "secondary",
-    assetSymbol: "GH?",
+    assetSymbol: "GH₵",
     amount: "-6,400.00",
     amountUnit: "GHS",
     amountDirection: "out",
@@ -177,6 +177,6 @@ export const transactions: TxRow[] = [
     timestampLabel: "Oct 21",
     isoDate: "2026-10-21T16:55:30Z",
     categories: ["withdrawals", "momo"],
-    inspector: { amount: "-GH? 6,400.00", type: "MOMO Liquidity Disbursal", asset: "GHS (Mobile Money)", recipient: "Vodafone Cash: 050*****19", fee: "$0.60 (OTC Gateway)", time: "Oct 21, 16:55:30 UTC", proof: "0x99aa03bbfd881923", status: "Verified withdrawal" },
+    inspector: { amount: "-GH₵ 6,400.00", type: "MOMO Liquidity Disbursal", asset: "GHS (Mobile Money)", recipient: "Vodafone Cash: 050*****19", fee: "$0.60 (OTC Gateway)", time: "Oct 21, 16:55:30 UTC", proof: "0x99aa03bbfd881923", status: "Verified withdrawal" },
   },
 ];

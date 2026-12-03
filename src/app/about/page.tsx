@@ -42,7 +42,7 @@ export default function AboutPage() {
               </div>
               <div className="text-text-muted leading-7 space-y-4">
                 <p>We believe financial interfaces should be calm, legible, and dependable. Veltrixtoken combines thoughtful design with practical workflows so users can track requests, review updates, and get support without confusion.</p>
-                <p>Every element � from typography to interaction feedback � is crafted to feel premium while staying accessible and fast.</p>
+                <p>Every element — from typography to interaction feedback — is crafted to feel premium while staying accessible and fast.</p>
               </div>
             </Card>
           </Reveal>

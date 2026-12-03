@@ -27,7 +27,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
                 <div className="flex items-start gap-4"><div className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><Mail size={20} /></div><div><h3 className="font-semibold">Email</h3><p className="mt-1 text-sm text-text-muted">{siteConfig.email}</p></div></div>
               </Card>
               <Card className="p-6">
-                <div className="flex items-start gap-4"><div className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><Clock size={20} /></div><div><h3 className="font-semibold">Response window</h3><p className="mt-1 text-sm text-text-muted">Mon�Fri, 9:00�18:00 UTC. We aim to reply within one business day.</p></div></div>
+                <div className="flex items-start gap-4"><div className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><Clock size={20} /></div><div><h3 className="font-semibold">Response window</h3><p className="mt-1 text-sm text-text-muted">Mon–Fri, 9:00–18:00 UTC. We aim to reply within one business day.</p></div></div>
               </Card>
               <Card className="p-6">
                 <div className="flex items-start gap-4"><div className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><Shield size={20} /></div><div><h3 className="font-semibold">Privacy note</h3><p className="mt-1 text-sm text-text-muted">Share only information needed to help with your request. Never send passwords or sensitive secrets.</p></div></div>
