@@ -459,3 +459,11 @@ Newest entries go at the bottom.
 **Done:** Committed this log entry on `feat/homepage-updates`, then fast-forwarded local `main` to that branch.
 
 **Left open:** Not pushed. The local branch has not been deleted.
+
+### 2026-12-03: Push of the homepage changes
+
+**Request:** "Yes, push main."
+
+**Done:** Fetched from GitHub (remote `main` had not moved), committed this log entry and pushed `main` with a normal, non-forced push.
+
+**Left open:** The deployed site has not been checked. The local branch `feat/homepage-updates` has not been deleted.
