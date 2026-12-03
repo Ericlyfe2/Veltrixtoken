@@ -172,7 +172,7 @@ export function AuthPortal({ mode }: { mode: Mode }) {
       return;
     }
     announce(
-      mode === "register" ? "Provisioning new vault account..." : "Authenticating via encrypted secure enclave...",
+      mode === "register" ? "Checking demo registration..." : "Checking demo sign-in...",
       "loading",
       "Demo validation passed. Connect an authentication backend to enable live account access.",
     );
@@ -219,10 +219,8 @@ export function AuthPortal({ mode }: { mode: Mode }) {
 
         <div className={styles.securityTag}>
           <span className={styles.pulseDot} aria-hidden="true" />
-          <span className={styles.securityLabel}>Enclave Secure Layer v4.19</span>
-          <span className={styles.securityDivider} aria-hidden="true">/</span>
-          <span className={styles.securityNode}>NODE: 0x9F...A2B</span>
-          <span className={styles.demoTag}>Demo portal · no live auth</span>
+          <span className={styles.securityLabel}>Demo portal</span>
+          <span className={styles.demoTag}>No live authentication</span>
         </div>
 
         <section className={styles.card} aria-labelledby="auth-title">
@@ -231,7 +229,7 @@ export function AuthPortal({ mode }: { mode: Mode }) {
             <h1 id="auth-title" className={styles.brandTitle}>
               Veltrix<span className={styles.brandAccent}>token</span>
             </h1>
-            <p className={styles.brandSub}>Access your protected institutional digital wallet workspace</p>
+            <p className={styles.brandSub}>Explore the Veltrixtoken digital wallet demo</p>
           </div>
 
           <nav className={styles.modeSwitch} aria-label="Authentication mode">
@@ -272,7 +270,6 @@ export function AuthPortal({ mode }: { mode: Mode }) {
               id="auth-identifier"
               label="Email or Sovereign ID"
               icon={<Mail size={18} />}
-              aside={<span className={styles.asideAccent}>HEX-SHA256 SYNC</span>}
               mono
               value={identifier}
               onChange={(value) => setIdentifier(value)}
@@ -305,7 +302,7 @@ export function AuthPortal({ mode }: { mode: Mode }) {
               mono
               value={password}
               onChange={(value) => setPassword(value)}
-              placeholder="Enter secure vault password"
+              placeholder="Use a made-up password"
               autoComplete={mode === "register" ? "new-password" : "current-password"}
               type={showPassword ? "text" : "password"}
               error={errors.password}
@@ -332,9 +329,8 @@ export function AuthPortal({ mode }: { mode: Mode }) {
                 <span className={`${styles.checkboxBox} ${remember ? styles.checkboxChecked : ""}`} aria-hidden="true">
                   {remember && <Check size={12} />}
                 </span>
-                <span className={styles.rememberText}>Remember hardware terminal (30 days)</span>
+                <span className={styles.rememberText}>Remember this device (demo)</span>
               </button>
-              <span className={styles.keyTag}>ED25519</span>
             </div>
 
             <button type="submit" className={styles.submitButton} disabled={status.kind === "loading"}>
@@ -357,25 +353,25 @@ export function AuthPortal({ mode }: { mode: Mode }) {
           </div>
 
           <div className={styles.altGrid}>
-            <button type="button" className={styles.altButton} onClick={() => alternative("Polling local FIDO2 WebAuthn / Passkey device...")}>
+            <button type="button" className={styles.altButton} onClick={() => alternative("Simulating passkey sign-in...")}>
               <span className={styles.altIconWrap}><Fingerprint size={18} aria-hidden="true" /></span>
               <span className={styles.altText}>
                 <span className={styles.altTitle}>FIDO2 / Key</span>
                 <span className={styles.altSub}>YubiKey / Bio</span>
               </span>
             </button>
-            <button type="button" className={styles.altButton} onClick={() => alternative("Awaiting Web3 signature validation from connected wallet...")}>
+            <button type="button" className={styles.altButton} onClick={() => alternative("Simulating wallet sign-in...")}>
               <span className={styles.altIconWrap}><Wallet size={18} aria-hidden="true" /></span>
               <span className={styles.altText}>
                 <span className={styles.altTitle}>Web3 Direct</span>
                 <span className={styles.altSub}>EVM &amp; Solana</span>
               </span>
             </button>
-            <button type="button" className={styles.altButton} onClick={() => alternative("Redirecting to Institutional Google Workspace SSO...")}>
+            <button type="button" className={styles.altButton} onClick={() => alternative("Simulating Google sign-in...")}>
               <span className={styles.altIconWrap}><GoogleMark /></span>
               <span className={styles.altText}>
                 <span className={styles.altTitle}>Google SSO</span>
-                <span className={styles.altSub}>Institutional</span>
+                <span className={styles.altSub}>Demo</span>
               </span>
             </button>
           </div>
@@ -383,19 +379,18 @@ export function AuthPortal({ mode }: { mode: Mode }) {
 
         <div className={styles.ribbon}>
           <div className={styles.ribbonList}>
-            <span className={styles.badge}><ShieldCheck size={14} aria-hidden="true" />256-Bit TLS</span>
+            <span className={styles.badge}><ShieldCheck size={14} aria-hidden="true" />Demo only</span>
             <span className={styles.ribbonDot} aria-hidden="true">•</span>
-            <span className={styles.badge}><CheckCircle2 size={14} aria-hidden="true" />SOC2 Type II</span>
+            <span className={styles.badge}><CheckCircle2 size={14} aria-hidden="true" />Sign-in is simulated</span>
             <span className={styles.ribbonDot} aria-hidden="true">•</span>
-            <span className={styles.badge}><Lock size={14} aria-hidden="true" />Zero-Knowledge</span>
+            <span className={styles.badge}><Lock size={14} aria-hidden="true" />No account is created</span>
           </div>
-          <span className={styles.latency}><span className={styles.latencyDot} aria-hidden="true" />Latency: 14ms (US-EAST)</span>
         </div>
 
-        <p className={styles.finePrint}>Compliance and latency labels are illustrative demo content.</p>
+        <p className={styles.finePrint}>This demo holds no security certifications and does not authenticate anyone.</p>
 
         <p className={styles.footnote}>
-          Protected under the Veltrixtoken security protocol.{" "}
+          Policy links are placeholders.{" "}
           <button type="button" className={styles.footLink} onClick={() => announce("Demo only — policy pages are not connected.", "done")}>
             Privacy Disclosure
           </button>{" "}

@@ -10,9 +10,9 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = { title: "Pricing", description: "Simple, transparent Veltrixtoken pricing plans for individuals and growing teams." };
 
 const tiers = [
-  { name: "Starter", price: "$0", period: "/month", desc: "For individuals getting started with a clean wallet workspace.", features: ["Personal wallet dashboard", "Basic request tracking", "Email support", "PWA install access", "Standard security controls"], cta: "Create free account", href: "/auth/register", featured: false },
+  { name: "Starter", price: "$0", period: "/month", desc: "For individuals getting started with a clean wallet workspace.", features: ["Personal wallet dashboard", "Basic request tracking", "Email support", "PWA install access", "Light and dark themes"], cta: "Create free account", href: "/auth/register", featured: false },
   { name: "Professional", price: "$19", period: "/month", desc: "For active users who want deeper visibility and faster support.", features: ["Everything in Starter", "Priority request updates", "Advanced activity history", "Priority support", "Export-ready reports"], cta: "Get Professional", href: "/auth/register?plan=professional", featured: true },
-  { name: "Business", price: "$49", period: "/month", desc: "For teams needing coordination, controls, and dedicated assistance.", features: ["Everything in Professional", "Team access controls", "Dedicated onboarding", "Custom support SLA", "Security review assistance"], cta: "Contact sales", href: "/contact?subject=Business%20plan", featured: false },
+  { name: "Business", price: "$49", period: "/month", desc: "For teams needing coordination, controls, and dedicated assistance.", features: ["Everything in Professional", "Team access controls", "Dedicated onboarding", "Custom support SLA", "Workflow review assistance"], cta: "Contact sales", href: "/contact?subject=Business%20plan", featured: false },
 ];
 
 export default function PricingPage() {

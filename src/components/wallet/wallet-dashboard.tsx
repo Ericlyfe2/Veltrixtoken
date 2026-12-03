@@ -227,15 +227,15 @@ function WelcomeBar() {
             <h1 className={styles.welcomeName}>Welcome back, Alex Vance</h1>
             <Pill>
               <Dot size={6} />
-              <span className={styles.pillTextRed}>TIER-3 VERIFIED</span>
+              <span className={styles.pillTextRed}>DEMO ACCOUNT</span>
             </Pill>
           </div>
           <div className={styles.row} style={{ gap: 6, marginTop: 4, flexWrap: "wrap" }}>
-            <span className={styles.metaText}>Sovereign Ledger Node #8194</span>
+            <span className={styles.metaText}>Sample data</span>
             <span className={styles.metaText}>•</span>
             <Dot size={5} />
             <span className={styles.metaMono} style={{ color: "var(--vt-red-text)" }}>
-              VAULT SYNC: ACTIVE
+              NOT CONNECTED
             </span>
           </div>
         </div>
@@ -243,13 +243,8 @@ function WelcomeBar() {
 
       <div className={styles.row} style={{ gap: 8, flexWrap: "wrap" }}>
         <div className={styles.statusChip}>
-          <Dot />
-          <span className={styles.statusChipLabel}>BLOCK SPEED:</span>
-          <span className={styles.statusChipValue}>315 ms</span>
-        </div>
-        <div className={styles.statusChip}>
           <Shield size={11} color="var(--vt-red)" aria-hidden="true" />
-          <span className={styles.statusChipValue}>Multi-Sig (3/4 Active)</span>
+          <span className={styles.statusChipValue}>Multi-Sig (simulated)</span>
         </div>
       </div>
     </div>
@@ -474,7 +469,7 @@ function AssetMatrix({ onManage }: { onManage: () => void }) {
       <div className={styles.sectionHead} style={{ gridColumn: "1 / -1", marginBottom: 0 }}>
         <div className={styles.headGroup}>
           <h2 id="assets-title" className={styles.sectionTitle}>
-            Custodied Asset Matrix
+            Asset Matrix
           </h2>
           <Pill tone="neutral">
             <Dot size={5} />
@@ -487,7 +482,7 @@ function AssetMatrix({ onManage }: { onManage: () => void }) {
       </div>
 
       {assets.length === 0 ? (
-        <p className={styles.emptyNote}>No custodied assets yet. Deposit into a vault to get started.</p>
+        <p className={styles.emptyNote}>No assets yet. Deposit into a vault to get started.</p>
       ) : (
         assets.map((asset) => <AssetCard key={asset.key} asset={asset} />)
       )}
@@ -619,7 +614,7 @@ function DepositTerminal() {
           <span className={styles.qrBox}>
             <MockQR seed={selected.address} size={104} />
           </span>
-          <span className={styles.qrCaption}>Preview only — copy the address below</span>
+          <span className={styles.qrCaption}>Sample address only. Do not send funds.</span>
         </div>
 
         <p className={styles.labelMono} style={{ marginTop: 18, marginBottom: 8 }}>
@@ -698,7 +693,7 @@ function TxRow({ tx, onSign }: { tx: Tx; onSign: (id: string) => void }) {
                   <Repeat size={10} color="var(--vt-text-soft)" aria-hidden="true" />
                 )}
                 <span className={tx.status === "settled" ? styles.pillTextRed : styles.pillTextNeutral}>
-                  {tx.status === "settled" ? "Settled" : "Audited"}
+                  {tx.status === "settled" ? "Settled" : "Recorded"}
                 </span>
               </Pill>
               {tx.time && <span className={styles.txTime}>{tx.time}</span>}
@@ -761,7 +756,7 @@ function TransactionPanel() {
             Transaction Requests &amp; Payout Streams
           </h2>
           <p className={styles.panelSub}>
-            Pending signature requests, automated fiat payouts, and verified withdrawals
+            Sample signature requests, payouts and withdrawals
           </p>
         </div>
         <Button
@@ -796,16 +791,16 @@ function KeyIsolationCard() {
         <Lock size={15} color="var(--vt-red)" aria-hidden="true" />
       </span>
       <div className={styles.keyCopy}>
-        <h2 className={styles.panelTitle}>Zero-Knowledge Key Isolation Active</h2>
+        <h2 className={styles.panelTitle}>Key Protection Not Set Up</h2>
         <p className={styles.panelSub}>
-          Hardware-enforced key derivation via WebAuthn biometric passkey on this device.
+          This demo holds no keys and does not use passkeys.
         </p>
       </div>
       <Link
         href="/faq"
         className={`${styles.btn} ${styles.btnGhost} ${styles.btnCompact}`}
       >
-        Configure Keys
+        Read the FAQ
       </Link>
     </section>
   );
@@ -1039,12 +1034,12 @@ function WalletFooter() {
               <span className={styles.brand}>VeltrixToken</span>
             </div>
             <p className={styles.footerDesc}>
-              High-fidelity institutional Web3 digital wallet experience engineered for sovereign
-              asset custody, computational precision, and low-latency execution.
+              A demonstration of a digital wallet interface. It holds no assets and executes no
+              transactions.
             </p>
             <span className={styles.opsPill}>
               <Dot size={6} />
-              <span className={styles.opsText}>ALL SYSTEMS OPERATIONAL</span>
+              <span className={styles.opsText}>DEMO PREVIEW</span>
             </span>
           </div>
 
@@ -1064,10 +1059,9 @@ function WalletFooter() {
 
         <div className={styles.footerBottom}>
           <span className={styles.footerCopy}>
-            © 2025 VeltrixToken Foundation. Precision cryptographic custody.
+            © 2026 VeltrixToken. Demo interface with sample data.
           </span>
           <div className={styles.row} style={{ gap: 16, flexWrap: "wrap" }}>
-            <span className={styles.footerMono}>LATENCY: 12ms</span>
             <span className={styles.footerMono} style={{ color: "var(--vt-red-text)" }}>
               ● ETHEREUM / ARBITRUM
             </span>

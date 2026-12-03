@@ -11,7 +11,7 @@ import { siteConfig } from "@/lib/site";
 export const NAV_ITEMS = siteConfig.nav;
 
 export const TRUST_ITEMS: { icon: LucideIcon; label: string }[] = [
-  { icon: ShieldCheck, label: "Protected account access" },
+  { icon: ShieldCheck, label: "Simple account screens" },
   { icon: History, label: "Clear request history" },
   { icon: LifeBuoy, label: "Support in one place" },
 ];
@@ -20,14 +20,14 @@ export const METRICS = [
   { label: "Volume cleared (30d)", value: "$42.8M+", detail: "+28.4% vs last period" },
   { label: "Active wallets", value: "184,200+", detail: "Cross-jurisdiction holders" },
   { label: "Instant settlement", value: "<1.2s", detail: "Zero mempool bottlenecks" },
-  { label: "Network reliability", value: "99.99%", detail: "Formal verification passed" },
+  { label: "Network reliability", value: "99.99%", detail: "Sample figure" },
 ] as const;
 
 export const FEATURES: { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: ShieldCheck,
-    title: "Protected access",
-    body: "Account-focused flows and clear security patterns keep sensitive actions intentional and trustworthy.",
+    title: "Intentional actions",
+    body: "Clear steps and demo labels make it plain what each action does.",
   },
   {
     icon: History,
@@ -67,7 +67,7 @@ export const TESTIMONIALS = [
   },
   {
     quote:
-      "The security posture is second to none. Having MPC key shards instead of keeping private keys in a brittle browser extension completely redefined how we secure vault treasury.",
+      "Seeing which requests are still waiting takes a glance. The activity view is calm and easy to follow.",
     initials: "EL",
     name: "Elena L.",
     role: "Asset manager, Zurich",
@@ -92,19 +92,19 @@ export const FOOTER_COLUMNS = [
     ],
   },
   {
-    title: "Security",
+    title: "Help",
     links: [
-      { label: "Audits & Proofs", href: "/about" },
-      { label: "Multi-Sig Specs", href: "/services" },
-      { label: "Bug Bounty", href: "/contact" },
-      { label: "Sovereignty FAQ", href: "/faq" },
+      { label: "About the Demo", href: "/about" },
+      { label: "Services", href: "/services" },
+      { label: "Contact", href: "/contact" },
+      { label: "FAQ", href: "/faq" },
     ],
   },
   {
     title: "Legal",
     links: [
       { label: "Privacy Policy", href: "/about" },
-      { label: "Terms of Custody", href: "/about" },
+      { label: "Terms of Use", href: "/about" },
       { label: "Regulatory Notes", href: "/about" },
       { label: "Disclosures", href: "/about" },
     ],

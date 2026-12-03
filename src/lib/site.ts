@@ -1,7 +1,7 @@
 export const siteConfig = {
   name: "Veltrixtoken",
   shortName: "Veltrix",
-  description: "A premium digital wallet workspace for tracking requests, managing activity, and staying connected with secure support.",
+  description: "A premium digital wallet workspace for tracking requests, managing activity, and staying connected with support.",
   url: "https://veltrixtoken.vercel.app",
   email: "support@veltrixtoken.com",
   nav: [

@@ -4,7 +4,7 @@ import { TransactionsDashboard } from "@/components/transactions/transactions-da
 
 export const metadata: Metadata = {
   title: "Transactions",
-  description: "Veltrixtoken transaction history, settlement requests, and auditable ledger receipts demo.",
+  description: "Veltrixtoken transaction history, settlement requests, and sample ledger receipts demo.",
 };
 
 export default function TransactionsPage() {

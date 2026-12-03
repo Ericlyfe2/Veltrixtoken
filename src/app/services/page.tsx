@@ -5,13 +5,13 @@ import { Card } from "@/components/ui/card";
 import { Reveal } from "@/components/ui/reveal";
 import { Wallet, ArrowLeftRight, BellRing, ShieldCheck, LineChart, Headset } from "lucide-react";
 
-export const metadata: Metadata = { title: "Services", description: "Explore Veltrixtoken services: wallet workspace, request tracking, notifications, and secure support." };
+export const metadata: Metadata = { title: "Services", description: "Explore Veltrixtoken services: wallet workspace, request tracking, notifications, and support." };
 
 const services = [
   { icon: Wallet, title: "Wallet workspace", desc: "A unified dashboard for viewing your balance context, recent activity, and key account actions." },
   { icon: ArrowLeftRight, title: "Request management", desc: "Submit and track deposit, withdrawal, or account requests with clear status visibility." },
   { icon: BellRing, title: "Activity updates", desc: "Stay informed with timely status changes and structured transaction history." },
-  { icon: ShieldCheck, title: "Secure account access", desc: "Thoughtful authentication flows with validation, clear feedback, and privacy-minded design." },
+  { icon: ShieldCheck, title: "Account screens", desc: "Demo sign-in and registration screens with input validation and clear feedback." },
   { icon: LineChart, title: "Insightful overview", desc: "Understand your activity at a glance through clean summaries and organized records." },
   { icon: Headset, title: "Dedicated support", desc: "Reach the team through a streamlined contact experience and self-serve FAQ resources." },
 ];

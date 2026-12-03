@@ -538,11 +538,6 @@
   background: var(--vt-surface-2);
 }
 
-.statusChipLabel {
-  color: var(--vt-muted);
-  font: 400 9.5px var(--vt-mono);
-}
-
 .statusChipValue {
   color: var(--vt-text);
   font: 700 10px var(--vt-mono);

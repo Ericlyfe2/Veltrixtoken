@@ -56,7 +56,7 @@ export function HomeHero() {
             <div className={styles.coinFace}>
               <span className={styles.coinCrest}>V</span>
               <span className={styles.coinWordmark}>VELTRIX</span>
-              <span className={styles.coinFooter}>LIVE PROTOCOL</span>
+              <span className={styles.coinFooter}>DEMO ONLY</span>
             </div>
           </div>
 

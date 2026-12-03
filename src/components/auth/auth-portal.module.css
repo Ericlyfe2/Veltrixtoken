@@ -214,11 +214,6 @@
   text-transform: uppercase;
 }
 
-.securityDivider,
-.securityNode {
-  color: var(--ink-3);
-}
-
 .demoTag {
   padding: 0.125rem 0.375rem;
   border-radius: 2px;
@@ -330,8 +325,7 @@
   font-weight: 600;
 }
 
-.asideMuted,
-.asideAccent {
+.asideMuted {
   font-family: var(--font-mono);
   font-size: 0.625rem;
   letter-spacing: 0.06em;
@@ -340,10 +334,6 @@
 
 .asideMuted {
   color: var(--ink-3);
-}
-
-.asideAccent {
-  color: var(--accent-text);
 }
 
 .asideButton {
@@ -477,13 +467,6 @@
 .rememberText {
   font-size: 0.75rem;
   line-height: 1.4;
-}
-
-.keyTag {
-  color: var(--ink-3);
-  font-family: var(--font-mono);
-  font-size: 0.625rem;
-  letter-spacing: 0.06em;
 }
 
 .submitButton {
@@ -641,8 +624,7 @@
   gap: 0.75rem;
 }
 
-.badge,
-.latency {
+.badge {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
@@ -659,13 +641,6 @@
 
 .ribbonDot {
   color: var(--line);
-}
-
-.latencyDot {
-  width: 0.375rem;
-  height: 0.375rem;
-  border-radius: 2px;
-  background: var(--accent-fill);
 }
 
 .finePrint {

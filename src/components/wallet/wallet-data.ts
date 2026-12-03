@@ -67,8 +67,8 @@ export const assets: Asset[] = [
     holding: "0.3882 BTC",
     change: "↑ +3.9%",
     changeHighlight: true,
-    footerLeft: "COLD STORAGE",
-    footerRight: "Audited Layer 1",
+    footerLeft: "RESERVE",
+    footerRight: "Sample holding",
     icon: "bitcoin",
     spark: [14, 15, 14, 16, 15, 17, 16, 18, 17, 19, 18],
   },
@@ -81,7 +81,7 @@ export const assets: Asset[] = [
     holding: "4.281 ETH",
     change: "+1.1%",
     footerLeft: "NETWORK",
-    footerRight: "Arbitrum Synced",
+    footerRight: "Arbitrum (sample)",
     icon: "gem",
     spark: [16, 17, 16, 18, 17, 18, 17, 19, 18, 19, 18],
   },
@@ -126,7 +126,7 @@ export const initialTransactions: Tx[] = [
   {
     id: "tx1",
     icon: "download",
-    label: "VERIFIED MOBILE WITHDRAWAL",
+    label: "SAMPLE MOBILE WITHDRAWAL",
     labelColor: "red",
     amount: "GH₵ 2,500.00",
     amountNote: "($184.50 USD)",
@@ -159,7 +159,7 @@ export const initialTransactions: Tx[] = [
 
 export const footerColumns: { title: string; links: string[] }[] = [
   { title: "PRODUCTS", links: ["Web Wallet", "Vault Protocol", "Live Bridge", "API Engine"] },
-  { title: "SECURITY", links: ["Audits & Proofs", "Multi-Sig Specs", "Bug Bounty", "Sovereignty FAQ"] },
-  { title: "LEGAL", links: ["Privacy Policy", "Terms of Custody", "Regulatory Notes", "Disclosures"] },
+  { title: "HELP", links: ["About the Demo", "Services", "Contact", "FAQ"] },
+  { title: "LEGAL", links: ["Privacy Policy", "Terms of Use", "Regulatory Notes", "Disclosures"] },
   { title: "COMMUNITY", links: ["Developer Hub", "Governance", "Discord Channel", "Protocol Status"] },
 ];

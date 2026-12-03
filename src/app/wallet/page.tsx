@@ -3,7 +3,7 @@ import { WalletDashboard } from "@/components/wallet/wallet-dashboard";
 
 export const metadata: Metadata = {
   title: "Wallet Dashboard",
-  description: "Sovereign vault dashboard with a custodied asset matrix, deposit terminal, and multi-sig transaction streams.",
+  description: "Demo wallet dashboard with sample assets, a deposit terminal and simulated transaction requests.",
 };
 
 export default function WalletPage() {

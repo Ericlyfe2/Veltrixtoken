@@ -193,7 +193,7 @@ The history therefore says nothing about how the code evolved after 2026-11-26. 
 
 In order of importance. Issues 1 (Tailwind not compiled) and 2 (broken characters) were fixed on 2026-12-03; the other numbers are unchanged. Save files as UTF-8.
 
-3. **Claims that could mislead if the site is public.** "SOC2 Type II", "256-Bit TLS", "Zero-Knowledge", "$42.8M+ volume", "184,200+ wallets", "ALL SYSTEMS OPERATIONAL" and similar are invented demo text. Some screens label this; the wallet dashboard mostly does not. The FAQ says this is not a financial institution.
+3. **Invented figures remain.** The security, compliance and system status claims were replaced on 2026-12-03. Still invented: the homepage usage figures and testimonials (labelled illustrative), the wallet balances, yield, APR and weekly change, the transaction summary totals and "Verified" row statuses, and the pricing plans and their features. Do not add certifications, audits or security features that the code does not have.
 4. **Contact form.** Messages are only logged, including name, email and message text. The rate limit resets on restart, is not shared between server instances, never prunes old entries and relies on a header that can be spoofed outside a trusted proxy.
 5. **Dead code.** `forms/login-form.tsx`, `forms/register-form.tsx`, `sections/cta-section.tsx`, `features-section.tsx`, `home-hero.tsx`, `how-it-works.tsx` and `stats-section.tsx` are not imported anywhere.
 6. **`.env.example` is ignored by git** because of the `.env*` rule, so the README's setup step fails on a fresh clone.
@@ -296,3 +296,28 @@ Newest entries go at the bottom.
 **Done:** Fetched from GitHub (remote `main` had not moved), committed this log entry and pushed `main` with a normal, non-forced push.
 
 **Left open:** The local branch `fix/tailwind-and-characters` has not been deleted. The deployed site has not been checked in a browser. Issues 3 to 11 in section 9.
+
+### 2026-12-03: Removal of invented security claims
+
+**Request:** "Fix the invented security claims, such as \"SOC2 Type II\"."
+
+**Done:**
+- Replaced claims of certifications, encryption, zero-knowledge keys, passkey protection, cryptographic proofs, audits, verification and live system status with plain demo wording, on the sign-in portal, wallet, transactions, homepage, footers, FAQ, services, pricing, page metadata, manifest and sharing image.
+- Removed the invented latency, block speed, node and key-type labels, and the style rules they alone used.
+- Footer entries such as "Audits & Proofs" and "Bug Bounty" now point to or name real pages. Replaced one testimonial quote that described security features.
+- Changed the deposit address caption to "Sample address only. Do not send funds.", because it previously invited visitors to copy it.
+- Rewrote the FAQ answer on data handling to match the code: contact messages are written to the server log.
+- Used a one-off script that checks every expected match before writing.
+- Lint, type check and build pass. In a local production run, looked at the sign-in and wallet pages and searched the text of the home, sign-in, register, wallet, transactions, FAQ, services and pricing pages; only the sample "Verified" transaction statuses matched. Used a temporary `.claude/launch.json`, then removed it.
+
+**Files changed:** 19 files under `src/` and `public/`, plus `session.md`. Nothing committed or pushed.
+
+**Left open:** Remaining invented figures (issue 3). The unused components in issue 5 still contain older marketing wording. "Sovereign ID" and "Master Keyphrase" field names were kept. Issues 4 to 11.
+
+### 2026-12-03: Commit of the claim fixes
+
+**Request:** "Commit the working tree changes with a sensible message."
+
+**Done:** Created branch `fix/demo-claims` from `main` and committed the security claim changes and this file there.
+
+**Left open:** The branch is not merged into `main` or pushed, so GitHub still has the old claims.

@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Reveal } from "@/components/ui/reveal";
 import { Target, Eye, HeartHandshake } from "lucide-react";
 
-export const metadata: Metadata = { title: "About", description: "Learn about Veltrixtoken's mission to deliver a clear, secure, and premium digital wallet workspace." };
+export const metadata: Metadata = { title: "About", description: "Learn about Veltrixtoken's mission to deliver a clear and premium digital wallet workspace." };
 
 const values = [
   { icon: Target, title: "Clarity first", desc: "We design every screen to reduce noise and make important actions easy to understand." },
@@ -18,7 +18,7 @@ export default function AboutPage() {
     <PageShell>
       <section className="section-padding border-b border-border bg-[radial-gradient(ellipse_at_top,_rgba(181,18,27,0.08),_transparent_55%)]">
         <div className="container-shell">
-          <Reveal><SectionHeading eyebrow="About Veltrixtoken" title="A modern workspace for digital wallet activity" description="Veltrixtoken was shaped around a simple idea: managing wallet requests and account activity should feel clear, secure, and professional on any device." /></Reveal>
+          <Reveal><SectionHeading eyebrow="About Veltrixtoken" title="A modern workspace for digital wallet activity" description="Veltrixtoken was shaped around a simple idea: managing wallet requests and account activity should feel clear and professional on any device." /></Reveal>
         </div>
       </section>
       <section className="section-padding">

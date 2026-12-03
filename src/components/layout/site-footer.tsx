@@ -12,7 +12,7 @@ export function SiteFooter() {
             </div>
             <div className="font-display text-lg font-semibold">Veltrixtoken</div>
           </div>
-          <p className="mt-4 max-w-sm text-sm leading-6 text-text-muted">A premium digital wallet workspace designed for clarity, secure access, and confident everyday activity.</p>
+          <p className="mt-4 max-w-sm text-sm leading-6 text-text-muted">A premium digital wallet workspace designed for clarity and confident everyday activity.</p>
         </div>
         <div>
           <h3 className="text-sm font-semibold uppercase tracking-[0.16em] text-text">Product</h3>
@@ -38,7 +38,7 @@ export function SiteFooter() {
           <ul className="mt-4 space-y-3 text-sm text-text-muted">
             <li>{siteConfig.email}</li>
             <li>Mon–Fri, 9:00–18:00 UTC</li>
-            <li>Secure member support</li>
+            <li>Demo project</li>
           </ul>
         </div>
       </div>

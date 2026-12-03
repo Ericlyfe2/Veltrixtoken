@@ -7,8 +7,8 @@ const faqs = [
   { q: "What is Veltrixtoken?", a: "Veltrixtoken is a premium digital wallet workspace for managing account activity, requests, and support in one clear interface." },
   { q: "Is Veltrixtoken a real bank or financial institution?", a: "No. Veltrixtoken is a digital workspace experience. Any real financial services, custody, or payment processing would require proper licensing, compliance, and third-party integrations." },
   { q: "Can I install Veltrixtoken on my phone?", a: "Yes. Veltrixtoken is built as a Progressive Web App, so you can install it to your home screen on supported devices for an app-like experience." },
-  { q: "Does the contact form really work?", a: "Yes. The form validates input on the client and server. In this demo deployment, submissions are processed by a secure API route and return a confirmation response; connecting persistent storage or email delivery requires environment configuration." },
-  { q: "How is my data handled?", a: "We follow privacy-minded design principles: validate inputs, avoid exposing secrets, and only collect information needed to respond. Production deployments should configure secure storage, logging, and compliance controls." },
+  { q: "Does the contact form really work?", a: "Yes. The form validates input on the client and server. In this demo deployment, submissions are processed by an API route and return a confirmation response; connecting persistent storage or email delivery requires environment configuration." },
+  { q: "How is my data handled?", a: "This is a demo. The sign-in and registration screens send nothing. Contact messages are checked and written to the server log; they are not emailed or saved to a database. Please do not include sensitive information." },
   { q: "Do you offer dark mode?", a: "Yes. You can toggle light and dark themes, and your preference is saved on your device." },
 ];
 
