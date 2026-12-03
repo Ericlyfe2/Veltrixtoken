@@ -490,3 +490,11 @@ Newest entries go at the bottom.
 **Done:** Created branch `fix/light-mode` from `main` and committed the theme fix with this entry.
 
 **Left open:** Not merged into `main` and not pushed.
+
+### 2026-12-03: Merge of the light mode fix
+
+**Request:** "Yes, merge it."
+
+**Done:** Committed this log entry on `fix/light-mode`, then fast-forwarded local `main` to that branch.
+
+**Left open:** Not pushed. The local branch has not been deleted.
