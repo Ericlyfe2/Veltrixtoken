@@ -359,3 +359,11 @@ Newest entries go at the bottom.
 **Done:** Created branch `fix/contact-delivery` from `main` and committed the contact form changes with this entry. `.env.example` is now tracked; it holds no secrets.
 
 **Left open:** Not merged into `main` and not pushed. The items in the previous entry still apply.
+
+### 2026-12-03: Merge of the contact form delivery
+
+**Request:** "Yes, merge it."
+
+**Done:** Committed this log entry on `fix/contact-delivery`, then fast-forwarded local `main` to that branch.
+
+**Left open:** Not pushed. The local branch has not been deleted. Resend still has to be set up and no real email has been sent.
