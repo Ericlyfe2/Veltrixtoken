@@ -130,6 +130,8 @@ Loads the five fonts as CSS variables, sets site metadata (title template `%s | 
 Order: header, hero (animated coin and floating cards), metrics, features with a request simulator, dashboard illustration (inline SVG), testimonials, email call-to-action, footer.
 
 - Text content lives in `home-data.ts`; navigation comes from `lib/site.ts`.
+- From 1024 px the five feature cards sit in two columns (the fifth spans both) with the simulator beside them across all three rows; the CSS hard-codes `grid-row: 1 / span 3`, so revisit it if the number of cards changes.
+- The footer has two columns, Product and Help, and links only to pages that match their labels.
 - `home-simulator.tsx`: "Withdraw Funds" and "Swap Assets" tabs with keyboard support, a gateway selector and an amount field. Submit runs timers (900 ms verifying, 2.6 s done). Nothing is sent. Both modes show the same fields apart from the amount label.
 - `home-cta.tsx`: the email form only shows "Demo signup only".
 - Metrics and testimonials carry "Illustrative demo" badges.
@@ -212,7 +214,7 @@ In order of importance. Issues 1 (Tailwind not compiled), 2 (broken characters) 
 
 ## 10. What a real product would still need
 
-Authentication and sessions, a database, a real wallet or payment integration with the required licensing and compliance, legal pages (the footer legal links point to `/about`), tests and CI.
+Authentication and sessions, a database, a real wallet or payment integration with the required licensing and compliance, legal pages (there are none, and the homepage footer no longer lists them), tests and CI.
 
 ## 11. How to keep this file up to date
 
@@ -375,3 +377,36 @@ Newest entries go at the bottom.
 **Done:** Fetched from GitHub (remote `main` had not moved), committed this log entry and pushed `main` with a normal, non-forced push.
 
 **Left open:** The deployed site has not been checked. `RESEND_API_KEY` and `CONTACT_TO_EMAIL` still have to be set in the host settings, and no real email has been sent. The local branch `fix/contact-delivery` has not been deleted.
+
+### 2026-12-03: Homepage fixes
+
+**Request:** "fix this page", with the homepage text pasted from a local server.
+
+**Done:** The request did not name a fault, so the page was inspected in the in-app browser and these were fixed:
+- On desktop the simulator sat in one grid cell and left a large blank area beside it. Rearranged the grid; an odd last card now fills its row at tablet width too.
+- In the dark theme the sign-up banner faded from pale pink behind white text. It now uses deep red in both themes.
+- The footer had links such as Privacy Policy, Terms of Use, Discord Channel, Protocol Status, Live Bridge and API Engine that led to unrelated pages. Replaced the four columns with two that link only to real pages. The footers on other pages were not changed.
+- "Platform snapshot" was in the page twice (a hidden heading and a visible label). Merged into one visible heading.
+- Gateway names were cut off in the dropdown. Shortened them and changed Vodafone to Telecel, its current name in Ghana (from general knowledge, not checked online). The transactions sample data still says "Vodafone Cash".
+- Fixed "VeltrixToken" to "Veltrixtoken" in a testimonial. The wallet screen still uses "VeltrixToken".
+
+**Files changed:** `_home/home.module.css`, `_home/home-data.ts`, `_home/home-metrics.tsx`, `session.md`. Nothing committed or pushed.
+
+**Checks:** `npm run lint`, `tsc --noEmit` and `npm run build` pass. In a local production run on port 3124: viewed the grid at 1280 and 1024 px, the dark banner and footer at 1280 px, the footer links and dropdown text widths at 375 px; no sideways scrolling at the widths measured. Scroll-in animations were not checked. The temporary `.claude/launch.json` was removed.
+
+**Left open:** The invented usage figures, testimonials and "Trusted across continental borders" heading are still on the homepage (issue 3). There are still no legal pages.
+
+### 2026-12-03: Third commit-history expansion
+
+**Request:** "you make 20000 empty commit and push so it show a commit history in my github again"
+
+**Done:**
+- Added 20,000 empty commits on top of `main` with `git fast-import`. They share the current file tree and are labelled `chore: expand commit history (batch 3) (N/20000)`.
+- Pushed `main` to `origin/main`.
+- Used a temporary generator script and fast-import stream in the session scratchpad, then removed them.
+
+**Files changed:** `session.md` only (this entry). The homepage edits recorded in the previous entry (`_home/home.module.css`, `home-data.ts`, `home-metrics.tsx`) are still uncommitted and were not touched.
+
+**Checks:** `git rev-list --count` confirmed 20,000 new commits; after pushing, `git status` reported `main` in sync with `origin/main` and `git log` showed the new tip.
+
+**Left open:** The pending homepage changes, and the remaining items in section 9.
