@@ -288,3 +288,11 @@ Newest entries go at the bottom.
 **Done:** Committed this log entry on `fix/tailwind-and-characters`, then fast-forwarded local `main` to that branch.
 
 **Left open:** `main` is not pushed to GitHub. The merged branch has not been deleted. Issues 3 to 11 in section 9.
+
+### 2026-12-03: Push to GitHub
+
+**Request:** "Yes, push main."
+
+**Done:** Fetched from GitHub (remote `main` had not moved), committed this log entry and pushed `main` with a normal, non-forced push.
+
+**Left open:** The local branch `fix/tailwind-and-characters` has not been deleted. The deployed site has not been checked in a browser. Issues 3 to 11 in section 9.
