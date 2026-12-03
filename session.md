@@ -15,7 +15,7 @@ Veltrixtoken is a **front-end demo of a digital wallet website**, themed in crim
 
 It is a demo, not a financial product:
 
-- No database, no real authentication, no blockchain, no payment provider, no email delivery.
+- No database, no real authentication, no blockchain, no payment provider. The one outside service is Resend, which emails contact form messages when it is configured.
 - All balances, transactions, metrics and testimonials are hard-coded sample data.
 - The only server code is one API route for the contact form.
 
@@ -69,7 +69,7 @@ veltrixtoken-site/
 ├── next.config.ts         Tailwind loader rule, security headers, image formats
 ├── eslint.config.mjs      Next core-web-vitals + TypeScript rules
 ├── tsconfig.json          Path alias @/* -> src/*
-├── .env.example           Sample variables (not tracked by git, see issue 6)
+├── .env.example           Sample variables (tracked; real values go in .env.local)
 ├── .superpowers/          Leftover files from a brainstorming tool (tracked by git)
 ├── public/                sw.js, og-image.svg, icons/
 └── src/
@@ -86,7 +86,7 @@ veltrixtoken-site/
     │   ├── sections/      FAQ accordion (the other sections are unused)
     │   ├── ui/            ButtonLink, Card, Reveal, SectionHeading
     │   └── pwa/           Service worker registration
-    └── lib/               site.ts (name, nav), utils.ts (cn), validation.ts (contact schema)
+    └── lib/               site.ts (name, nav), utils.ts (cn), validation.ts (contact schema), contact-email.ts (sends contact messages)
 ```
 
 Outside the repository, the parent folder holds screenshots (`*.png`) and `.playwright-mcp/` logs from browser checks dated 2026-11-24.
@@ -152,7 +152,11 @@ Seven sample rows in `transaction-data.ts`. Category filters, text search, pagin
 1. `components/forms/contact-form.tsx` validates with `contactSchema` (name 2–80, valid email, subject 3–120, message 10–2000).
 2. It posts JSON to `/api/contact`.
 3. The route limits each IP (from `x-forwarded-for`) to 5 requests per minute, using an in-memory map, then validates again with the same schema.
-4. On success it writes the submission to the server log with `console.info` and returns a success message. **Nothing is stored or emailed**, although the reply says "We'll get back to you soon".
+4. `lib/contact-email.ts` sends the message through the Resend HTTP API (plain `fetch`, no SDK, 10 s timeout): plain text, `reply_to` set to the visitor, subject prefixed `[Contact]`.
+5. The reply reflects what happened: 200 only when Resend returns a message id; 503 when `RESEND_API_KEY` or `CONTACT_TO_EMAIL` is missing; 502 when Resend rejects the message, the request fails or it times out. On an error the form keeps what was typed.
+6. Names, addresses and message text are not logged. A failure logs the reason with email addresses masked. Nothing is stored.
+
+Setup steps are in the README. Without a domain verified in Resend, the default sender `onboarding@resend.dev` only delivers to the Resend account's own address.
 
 ### PWA
 - `components/pwa/pwa-register.tsx` registers `public/sw.js`.
@@ -164,7 +168,7 @@ Seven sample rows in `transaction-data.ts`. Category filters, text search, pagin
 
 ## 6. Environment variables
 
-`.env.example` lists `NEXT_PUBLIC_SITE_URL` and optional `CONTACT_TO_EMAIL`, `RESEND_API_KEY`, `DATABASE_URL`, `AUTH_SECRET`. **No code reads any of them.** The site URL is hard-coded in `app/layout.tsx`, `app/robots.ts`, `app/sitemap.ts` and `lib/site.ts`.
+`.env.example` lists the variables. The contact form reads `RESEND_API_KEY` and `CONTACT_TO_EMAIL` (both required for delivery) and `CONTACT_FROM_EMAIL` (optional sender), all server only. `NEXT_PUBLIC_SITE_URL`, `DATABASE_URL` and `AUTH_SECRET` are **not read by any code**; the site URL is hard-coded in `app/layout.tsx`, `app/robots.ts`, `app/sitemap.ts` and `lib/site.ts`.
 
 ## 7. Git history
 
@@ -187,16 +191,15 @@ The history therefore says nothing about how the code evolved after 2026-11-26. 
 | `npm run build` | Succeeds with no warnings (after the Tailwind fix) |
 | Visual check of the production build | Home, wallet, sign in, transactions, about, pricing and contact looked styled. Services, FAQ, register, offline, 404 and mobile widths not checked |
 | `npm run dev` | Not checked since the Tailwind fix |
-| Contact API called at runtime | Not done |
+| Contact API called at runtime | Checked on local production builds with Resend stubbed: 200, 400, 429, 502 (rejected, network error, timeout) and 503 (not configured), plus the form's success and not-sent messages. **A real email has never been sent** |
 
 ## 9. Known issues
 
-In order of importance. Issues 1 (Tailwind not compiled) and 2 (broken characters) were fixed on 2026-12-03; the other numbers are unchanged. Save files as UTF-8.
+In order of importance. Issues 1 (Tailwind not compiled), 2 (broken characters) and 6 (`.env.example` ignored by git) were fixed on 2026-12-03; the other numbers are unchanged. Save files as UTF-8.
 
 3. **Invented figures remain.** The security, compliance and system status claims were replaced on 2026-12-03. Still invented: the homepage usage figures and testimonials (labelled illustrative), the wallet balances, yield, APR and weekly change, the transaction summary totals and "Verified" row statuses, and the pricing plans and their features. Do not add certifications, audits or security features that the code does not have.
-4. **Contact form.** Messages are only logged, including name, email and message text. The rate limit resets on restart, is not shared between server instances, never prunes old entries and relies on a header that can be spoofed outside a trusted proxy.
+4. **Contact form.** Delivery needs setup that has not been done (Resend account, key, recipient; a verified domain to use other recipients). Whether `support@veltrixtoken.com`, shown on the contact page, is a real mailbox is unknown, as is whether the "one business day" reply promise holds. A message that fails to send is not saved. There is no CAPTCHA or honeypot, so bots can fill the inbox and use up the email quota; the rate limit resets on restart, is not shared between server instances and relies on a header that can be spoofed outside a trusted proxy.
 5. **Dead code.** `forms/login-form.tsx`, `forms/register-form.tsx`, `sections/cta-section.tsx`, `features-section.tsx`, `home-hero.tsx`, `how-it-works.tsx` and `stats-section.tsx` are not imported anywhere.
-6. **`.env.example` is ignored by git** because of the `.env*` rule, so the README's setup step fails on a fresh clone.
 7. **Tool leftovers are tracked.** `.superpowers/` (including `server.pid` files) is committed and not ignored.
 8. **Inconsistencies.**
    - The wallet theme is separate from the site theme.
@@ -209,7 +212,7 @@ In order of importance. Issues 1 (Tailwind not compiled) and 2 (broken character
 
 ## 10. What a real product would still need
 
-Authentication and sessions, a database, a real wallet or payment integration with the required licensing and compliance, email delivery for contact messages, legal pages (the footer legal links point to `/about`), tests and CI.
+Authentication and sessions, a database, a real wallet or payment integration with the required licensing and compliance, legal pages (the footer legal links point to `/about`), tests and CI.
 
 ## 11. How to keep this file up to date
 
@@ -329,3 +332,30 @@ Newest entries go at the bottom.
 **Done:** Fetched from GitHub (remote `main` had not moved), committed this log entry on `fix/demo-claims`, fast-forwarded `main` to it and pushed `main` with a normal, non-forced push.
 
 **Left open:** The local branches `fix/tailwind-and-characters` and `fix/demo-claims` have not been deleted. The deployed site has not been checked. Issues 3 to 11 in section 9.
+
+### 2026-12-03: Contact form delivery
+
+**Request:** "Fix the contact form so messages are actually delivered."
+
+**Done:**
+- Read the Next.js environment variable docs and Resend's send-email and resend.dev restriction pages.
+- Added `lib/contact-email.ts`, which sends each message through Resend with plain `fetch` (no new dependency).
+- The API route now reports success only when Resend accepts the message, returns 503 when delivery is not configured and 502 when it fails, no longer logs names, addresses or message text, and drops expired rate-limit entries.
+- Rewrote the two FAQ answers, added setup steps to the README, updated `.env.example` and added `!.env.example` to `.gitignore` so it can be committed (issue 6).
+
+**Files changed:** `src/lib/contact-email.ts` (new), `src/app/api/contact/route.ts`, `src/components/sections/faq-accordion.tsx`, `.env.example` (now visible to git), `.gitignore`, `README.md`, `session.md`. Nothing committed or pushed.
+
+**Checks:** `npm run lint`, `tsc --noEmit` and `npm run build` pass. On local production servers (ports 3123 and 3124), one with dummy settings and Resend calls answered by a stub so nothing was sent, one with no settings: confirmed every response listed in section 8, the request payload (line breaks removed from the subject), the log lines, and the form's messages (fields kept on failure, cleared on success). The temporary `.claude/launch.json` was removed.
+
+**Left open:**
+- No real email has been sent. The owner has to create the Resend account and set the variables in `.env.local` and in the host's settings, then send a test message.
+- Until that is done, a deployment of this code tells visitors their message was not sent.
+- The rest of issue 4 in section 9.
+
+### 2026-12-03: Commit of the contact form delivery
+
+**Request:** "Commit the working tree changes with a sensible message."
+
+**Done:** Created branch `fix/contact-delivery` from `main` and committed the contact form changes with this entry. `.env.example` is now tracked; it holds no secrets.
+
+**Left open:** Not merged into `main` and not pushed. The items in the previous entry still apply.

@@ -33,7 +33,20 @@ Premium digital wallet workspace built with Next.js App Router, TypeScript, and 
 - `npm start` - run production server
 
 ## Environment variables
-See `.env.example`. No secrets are required for the demo. Real auth/email/database integrations should be added before production use.
+See `.env.example`. The site builds and runs without any secrets, but the contact form can only deliver messages once email is set up. Real auth/database integrations should be added before production use.
+
+## Contact form email
+Messages from `/contact` are sent through [Resend](https://resend.com).
+
+1. Create a Resend account and an API key.
+2. Set these variables, in `.env.local` for local use and in your host's settings for the deployed site:
+   - `RESEND_API_KEY` - the API key
+   - `CONTACT_TO_EMAIL` - the inbox that receives messages
+   - `CONTACT_FROM_EMAIL` - sender address, for example `Veltrixtoken <contact@your-domain.com>`
+3. To receive mail at any address, verify your domain in Resend and use it in `CONTACT_FROM_EMAIL`. Without one, the default sender `onboarding@resend.dev` only delivers to the email address of your Resend account.
+4. Restart the server (or redeploy), send a test message and check the inbox and spam folder.
+
+If the variables are missing or Resend rejects the message, the form says it was not sent and the server log shows the reason.
 
 ## Deployment (Vercel)
 1. Push the `veltrixtoken-site` project to Git.
@@ -45,4 +58,4 @@ See `.env.example`. No secrets are required for the demo. Real auth/email/databa
 
 ## Notes
 - Reference site (`https://blexx.site/index.php`) was used for layout/UX inspiration only; branding/assets/content are original.
-- Login/register/contact are validated demo flows. Connect real auth/database/email services for production.
+- Login and register are validated demo flows. Connect real auth and database services for production.
