@@ -321,3 +321,11 @@ Newest entries go at the bottom.
 **Done:** Created branch `fix/demo-claims` from `main` and committed the security claim changes and this file there.
 
 **Left open:** The branch is not merged into `main` or pushed, so GitHub still has the old claims.
+
+### 2026-12-03: Merge and push of the claim fixes
+
+**Request:** "Merge and push."
+
+**Done:** Fetched from GitHub (remote `main` had not moved), committed this log entry on `fix/demo-claims`, fast-forwarded `main` to it and pushed `main` with a normal, non-forced push.
+
+**Left open:** The local branches `fix/tailwind-and-characters` and `fix/demo-claims` have not been deleted. The deployed site has not been checked. Issues 3 to 11 in section 9.
