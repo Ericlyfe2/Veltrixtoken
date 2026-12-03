@@ -451,3 +451,11 @@ Newest entries go at the bottom.
 **Done:** Created branch `feat/homepage-updates` from `main` (at `682604fa`) and committed the homepage fixes, the rotating snapshot, the popping withdrawal figures and the log entries, including this one.
 
 **Left open:** Not merged into `main` and not pushed.
+
+### 2026-12-03: Merge of the homepage changes
+
+**Request:** "Yes, merge it."
+
+**Done:** Committed this log entry on `feat/homepage-updates`, then fast-forwarded local `main` to that branch.
+
+**Left open:** Not pushed. The local branch has not been deleted.
