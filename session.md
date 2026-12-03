@@ -367,3 +367,11 @@ Newest entries go at the bottom.
 **Done:** Committed this log entry on `fix/contact-delivery`, then fast-forwarded local `main` to that branch.
 
 **Left open:** Not pushed. The local branch has not been deleted. Resend still has to be set up and no real email has been sent.
+
+### 2026-12-03: Push of the contact form delivery
+
+**Request:** "Yes, push main."
+
+**Done:** Fetched from GitHub (remote `main` had not moved), committed this log entry and pushed `main` with a normal, non-forced push.
+
+**Left open:** The deployed site has not been checked. `RESEND_API_KEY` and `CONTACT_TO_EMAIL` still have to be set in the host settings, and no real email has been sent. The local branch `fix/contact-delivery` has not been deleted.
