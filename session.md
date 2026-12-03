@@ -118,6 +118,7 @@ Loads the five fonts as CSS variables, sets site metadata (title template `%s | 
 ### Tailwind setup
 - `next.config.ts` runs `@tailwindcss/turbopack` on `globals.css`. Do not widen the rule to `*.css` as the package README shows: its `as` setting renames `*.module.css` files and breaks the build.
 - If another stylesheet needs Tailwind directives, add a rule for it.
+- `globals.css` redefines the `dark:` variant to follow the `.dark` class set by the theme switch. Without that line Tailwind follows the system setting, which breaks light mode on a dark-mode computer.
 - A remote CSS `@import` in `globals.css` is dropped from the compiled output. Load remote stylesheets with a `<link>` instead, as `app/transactions/page.tsx` does for Material Symbols.
 
 ### Theme
@@ -467,3 +468,25 @@ Newest entries go at the bottom.
 **Done:** Fetched from GitHub (remote `main` had not moved), committed this log entry and pushed `main` with a normal, non-forced push.
 
 **Left open:** The deployed site has not been checked. The local branch `feat/homepage-updates` has not been deleted.
+
+### 2026-12-03: Light mode on the transactions page
+
+**Request:** With a screenshot of `localhost:3000/transactions`: "fix this page light mode".
+
+**Cause:** Tailwind's `dark:` classes followed the computer's colour setting, not the site's theme switch. With the system dark and the site light, dark card backgrounds met light-theme dark text. This dates from Tailwind being turned on earlier on 2026-12-03.
+
+**Done:** Added `@custom-variant dark` to `globals.css` so `dark:` follows the `.dark` class. This covers every file that uses `dark:`, including the contact form.
+
+**Files changed:** `src/app/globals.css`, `session.md`. Nothing committed or pushed.
+
+**Checks:** `npm run lint`, `tsc --noEmit` and `npm run build` pass. Reproduced the fault first on a local production build (port 3124) with the browser emulating a dark system and the site set to light. After the fix: the transactions page looked right in light with a dark system and in dark with a light system; an automated contrast check found no text under 3:1 in light; the New Settlement dialog and contact page looked right in light. The owner's server on port 3000 was not touched. The temporary `.claude/launch.json` was removed.
+
+**Noticed:** At 1280 px the transactions table is still cut off on the right and scrolls sideways to reach the Inspector column.
+
+### 2026-12-03: Commit of the light mode fix
+
+**Request:** "Commit the working tree changes with a sensible message."
+
+**Done:** Created branch `fix/light-mode` from `main` and committed the theme fix with this entry.
+
+**Left open:** Not merged into `main` and not pushed.

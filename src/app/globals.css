@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* `dark:` classes follow the site's theme switch (the .dark class), not the system setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
