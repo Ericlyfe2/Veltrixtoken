@@ -168,7 +168,7 @@ Seven sample rows in `transaction-data.ts`. Category filters, text search, pagin
 
 ## 7. Git history
 
-`main` has 40,003 commits (work from 2026-12-03 was committed separately on branch `fix/tailwind-and-characters`):
+Counts below are as of the review, before the 2026-12-03 fix commits were merged into `main`. The branch then had 40,003 commits:
 
 | Commits | Content |
 |---|---|
@@ -280,3 +280,11 @@ Newest entries go at the bottom.
 **Done:** Created branch `fix/tailwind-and-characters` from `main` and committed all pending changes there: the Tailwind fix, the broken character fix, the `AGENTS.md` rule and this file.
 
 **Left open:** The branch is not pushed or merged into `main`. Issues 3 to 11 in section 9.
+
+### 2026-12-03: Merge into main
+
+**Request:** "Yes, merge it."
+
+**Done:** Committed this log entry on `fix/tailwind-and-characters`, then fast-forwarded local `main` to that branch.
+
+**Left open:** `main` is not pushed to GitHub. The merged branch has not been deleted. Issues 3 to 11 in section 9.
