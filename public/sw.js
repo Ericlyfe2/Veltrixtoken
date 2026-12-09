@@ -1,4 +1,4 @@
-const CACHE = "veltrixtoken-v1";
+const CACHE = "veltrixtoken-v2";
 const OFFLINE_URL = "/offline";
 const PRECACHE = ["/", "/offline", "/manifest.webmanifest", "/icons/icon-192.svg", "/icons/icon-512.svg"];
 

@@ -5,12 +5,12 @@ import { Card } from "@/components/ui/card";
 import { Reveal } from "@/components/ui/reveal";
 import { Target, Eye, HeartHandshake } from "lucide-react";
 
-export const metadata: Metadata = { title: "About", description: "Learn about Veltrixtoken's mission to deliver a clear and premium digital wallet workspace." };
+export const metadata: Metadata = { title: "About", description: "How Veltrixtoken works: wallet credit, manual payment checks and a clear request history." };
 
 const values = [
-  { icon: Target, title: "Clarity first", desc: "We design every screen to reduce noise and make important actions easy to understand." },
-  { icon: Eye, title: "Trust by design", desc: "From visual hierarchy to validation, we prioritize confidence and transparency in the user experience." },
-  { icon: HeartHandshake, title: "Support that cares", desc: "We build helpful touchpoints so users can get answers and move forward without friction." },
+  { icon: Target, title: "One for one", desc: "A deposit adds exactly what you paid as wallet credit. There are no multipliers and no bonus promises." },
+  { icon: Eye, title: "Checked by a person", desc: "Every deposit is reviewed by an administrator against your payment screenshot before any credit is added." },
+  { icon: HeartHandshake, title: "Support in reach", desc: "Questions, tickets and WhatsApp chat sit next to your wallet, so help is one tap away." },
 ];
 
 export default function AboutPage() {
@@ -18,7 +18,7 @@ export default function AboutPage() {
     <PageShell>
       <section className="section-padding border-b border-border bg-[radial-gradient(ellipse_at_top,_rgba(181,18,27,0.08),_transparent_55%)]">
         <div className="container-shell">
-          <Reveal><SectionHeading eyebrow="About Veltrixtoken" title="A modern workspace for digital wallet activity" description="Veltrixtoken was shaped around a simple idea: managing wallet requests and account activity should feel clear and professional on any device." /></Reveal>
+          <Reveal><SectionHeading eyebrow="About Veltrixtoken" title="A simple token wallet you can follow from start to finish" description="Choose a package, send your payment proof, and watch each request move from pending to approved or rejected." /></Reveal>
         </div>
       </section>
       <section className="section-padding">
@@ -38,11 +38,11 @@ export default function AboutPage() {
             <Card className="grid gap-8 p-8 lg:grid-cols-2 lg:p-10">
               <div>
                 <p className="text-sm font-semibold uppercase tracking-[0.2em] text-primary">Our mission</p>
-                <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight">Built for people who value simplicity and control.</h2>
+                <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight">Clear steps, clear records.</h2>
               </div>
               <div className="text-text-muted leading-7 space-y-4">
-                <p>We believe financial interfaces should be calm, legible, and dependable. Veltrixtoken combines thoughtful design with practical workflows so users can track requests, review updates, and get support without confusion.</p>
-                <p>Every element — from typography to interaction feedback — is crafted to feel premium while staying accessible and fast.</p>
+                <p>You pay using the details shown on the Deposit page, enter the token number from your payment and attach a screenshot. An administrator checks it and approves or rejects the request, and your activity list shows the result with its date and reference.</p>
+                <p>This site is currently a demo build. Accounts and requests are saved in your own browser, and no real money is collected or moved here yet.</p>
               </div>
             </Card>
           </Reveal>

@@ -1,12 +1,25 @@
 # Veltrixtoken
 
-Premium digital wallet workspace built with Next.js App Router, TypeScript, and Tailwind CSS.
+Mobile-first token wallet demo built with Next.js App Router, TypeScript, and Tailwind CSS.
+
+Members register, choose a deposit package, submit payment proof (token number, secret code, phone and screenshot), request withdrawals, follow their activity and contact support. An administrator reviews requests at `/admin`. **Wallet credit always equals the amount paid (1 to 1).**
+
+## Demo mode
+There is no server database yet. Accounts, balances, requests and screenshots are saved in the browser (`localStorage`, see `src/lib/wallet/store.ts`), so members and the admin only see each other's data in the same browser, and the admin passcode is not real server security. No real money is collected or moved. A real launch needs a server database, real authentication and file storage; `store.ts` is the one file that would change.
+
+First-time setup in a browser: open `/admin`, choose the admin passcode, then add the payment instructions and (optionally) the WhatsApp number under "Packages & settings".
+
+## Screens
+- `/` landing page, `/auth/register`, `/auth/login`
+- `/user/home`, `/user/deposit`, `/user/withdraw`, `/user/activity`, `/user/support` (bottom navigation)
+- `/admin` (requests with screenshot viewer, packages and settings, members, tickets)
+- `/about`, `/faq`, `/contact` (contact form emails via Resend)
 
 ## Stack
 - Next.js 16 (App Router) + React 19 + TypeScript
 - Tailwind CSS v4
-- Framer Motion
-- React Hook Form + Zod
+- Framer Motion (about, FAQ and contact pages)
+- React Hook Form + Zod (contact form)
 - Lucide React
 - PWA: manifest + service worker + offline fallback
 
@@ -58,4 +71,4 @@ If the variables are missing or Resend rejects the message, the form says it was
 
 ## Notes
 - Reference site (`https://blexx.site/index.php`) was used for layout/UX inspiration only; branding/assets/content are original.
-- Login and register are validated demo flows. Connect real auth and database services for production.
+- Accounts, requests and balances are browser-only demo data. Connect real auth, a database and file storage for production.

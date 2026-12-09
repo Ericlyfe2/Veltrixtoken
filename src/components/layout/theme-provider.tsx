@@ -3,13 +3,13 @@ import { createContext, useContext, useEffect, useState, useSyncExternalStore } 
 
 type Theme = "light" | "dark";
 type Ctx = { theme: Theme; toggle: () => void; mounted: boolean };
-const ThemeContext = createContext<Ctx>({ theme: "light", toggle: () => {}, mounted: false });
+const ThemeContext = createContext<Ctx>({ theme: "dark", toggle: () => {}, mounted: false });
 
+// The wallet screens are designed dark first, so dark is the default until a visitor picks a theme.
 function getTheme(): Theme {
-  if (typeof window === "undefined") return "light";
+  if (typeof window === "undefined") return "dark";
   const stored = localStorage.getItem("vt-theme") as Theme | null;
-  if (stored === "light" || stored === "dark") return stored;
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return stored === "light" || stored === "dark" ? stored : "dark";
 }
 
 function subscribe() { return () => {}; }

@@ -3,10 +3,10 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Veltrixtoken",
     short_name: "Veltrix",
-    description: "A premium digital wallet workspace for tracking requests, managing activity, and staying connected with support.",
+    description: "A mobile-first token wallet: choose a package, submit your payment proof and track every request.",
     start_url: "/",
     display: "standalone",
-    background_color: "#FFFFFF",
+    background_color: "#121212",
     theme_color: "#B5121B",
     orientation: "portrait-primary",
     icons: [

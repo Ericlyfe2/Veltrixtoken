@@ -107,6 +107,8 @@ body {
 @keyframes sparklineFlow { 0%{stroke-dashoffset:240} 100%{stroke-dashoffset:0} }
 @keyframes shimmerWave { 0%{background-position:-200% 0} 100%{background-position:200% 0} }
 @keyframes floatGentle { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-5px)} }
+@keyframes spinSlow { to { transform: rotate(360deg); } }
+.animate-spin-slow{animation:spinSlow 40s linear infinite}
 .animate-arterial{animation:arterialPulse 7s ease-in-out infinite}
 .animate-sparkline{stroke-dasharray:240;stroke-dashoffset:240;animation:sparklineFlow 2.8s cubic-bezier(.4,0,.2,1) forwards}
 .animate-float{animation:floatGentle 4.5s ease-in-out infinite}

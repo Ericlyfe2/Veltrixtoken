@@ -7,7 +7,7 @@ import { Reveal } from "@/components/ui/reveal";
 import { ContactForm } from "@/components/forms/contact-form";
 import { siteConfig } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Contact", description: "Contact Veltrixtoken support for help with your account, requests, or general questions." };
+export const metadata: Metadata = { title: "Contact", description: "Contact Veltrixtoken for help with your account, deposits, withdrawals or general questions." };
 
 export default async function ContactPage({ searchParams }: { searchParams: Promise<{ subject?: string }> }) {
   const sp = await searchParams;

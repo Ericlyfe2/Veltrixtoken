@@ -1,405 +1,128 @@
 "use client";
-
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  ArrowLeft,
-  Check,
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  Fingerprint,
-  KeyRound,
-  Loader2,
-  Lock,
-  Mail,
-  Moon,
-  ShieldCheck,
-  Sun,
-  UserRound,
-  Wallet,
-} from "lucide-react";
-import { useTheme } from "@/components/layout/theme-provider";
-import styles from "./auth-portal.module.css";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { KeyRound, Lock, Mail, Phone } from "lucide-react";
+import { BrandLogo } from "@/components/app/brand";
+import { btnHighlight, Eyebrow, Field, FormMessage, inputClass, withIcon } from "@/components/app/ui";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { currentMember, registerMember, signIn, useDb } from "@/lib/wallet/store";
+import { cn } from "@/lib/utils";
 
 type Mode = "signin" | "register";
-type FieldName = "name" | "identifier" | "password";
-type Errors = Partial<Record<FieldName, string>>;
-type Status = { kind: "idle" | "loading" | "done"; message: string };
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const SOVEREIGN_ID = /^0x[a-fA-F0-9]{6,}$/;
-
-function GoogleMark() {
-  return (
-    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-      <path d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.66v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.15z" fill="#4285F4" />
-      <path d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.24v3.15C3.26 21.36 7.34 24 12 24z" fill="#34A853" />
-      <path d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.24C.45 8.16 0 9.97 0 12s.45 3.84 1.24 5.42l4.04-3.15z" fill="#FBBC05" />
-      <path d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.34 0 3.26 2.64 1.24 6.58l4.04 3.15c.95-2.83 3.6-4.98 6.72-4.98z" fill="#EA4335" />
-    </svg>
-  );
-}
-
-function BrandMark() {
-  return (
-    <span className={styles.brandMark} aria-hidden="true">
-      <svg viewBox="0 0 56 56" width="56" height="56" fill="none">
-        <defs>
-          <linearGradient id="auth-mark" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#E63946" />
-            <stop offset="55%" stopColor="#B5121B" />
-            <stop offset="100%" stopColor="#8B0000" />
-          </linearGradient>
-        </defs>
-        <rect x="1" y="1" width="54" height="54" rx="8" fill="url(#auth-mark)" />
-        <path d="M28 10.5 43 19v18l-15 8.5L13 37V19l15-8.5Z" stroke="#fff" strokeWidth="2.2" strokeLinejoin="round" />
-        <path d="M28 17v22M19 22.5 28 28l9-5.5" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    </span>
-  );
-}
-
-type FieldProps = {
-  id: string;
-  label: string;
-  icon: ReactNode;
-  aside?: ReactNode;
-  right?: ReactNode;
-  error?: string;
-  mono?: boolean;
-  value: string;
-  onChange: (value: string) => void;
-  placeholder: string;
-  type?: string;
-  autoComplete: string;
-  inputMode?: "text" | "email";
-};
-
-function Field({
-  id,
-  label,
-  icon,
-  aside,
-  right,
-  error,
-  mono,
-  value,
-  onChange,
-  placeholder,
-  type = "text",
-  autoComplete,
-  inputMode,
-}: FieldProps) {
-  return (
-    <div className={styles.field}>
-      <div className={styles.fieldHead}>
-        <label className={styles.fieldLabel} htmlFor={id}>
-          {label}
-        </label>
-        {aside}
-      </div>
-      <div className={`${styles.inputWrap} ${error ? styles.inputWrapError : ""}`}>
-        <span className={styles.inputIcon} aria-hidden="true">
-          {icon}
-        </span>
-        <input
-          id={id}
-          className={`${styles.input} ${mono ? styles.inputMono : ""}`}
-          type={type}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          placeholder={placeholder}
-          autoComplete={autoComplete}
-          inputMode={inputMode}
-          spellCheck={false}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
-        />
-        {right}
-      </div>
-      {error && (
-        <p id={`${id}-error`} className={styles.fieldError}>
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
 
 export function AuthPortal({ mode }: { mode: Mode }) {
-  const { theme, mounted, toggle } = useTheme();
-  const [name, setName] = useState("");
-  const [identifier, setIdentifier] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [remember, setRemember] = useState(true);
-  const [errors, setErrors] = useState<Errors>({});
-  const [status, setStatus] = useState<Status>({ kind: "idle", message: "" });
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const router = useRouter();
+  const db = useDb();
+  const signedIn = currentMember(db) !== null;
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const register = mode === "register";
 
   useEffect(() => {
-    return () => {
-      if (timer.current) clearTimeout(timer.current);
-    };
-  }, []);
+    if (signedIn) router.replace("/user/home");
+  }, [signedIn, router]);
 
-  const validIdentifier = EMAIL.test(identifier.trim()) || SOVEREIGN_ID.test(identifier.trim());
-
-  function announce(message: string, kind: Exclude<Status["kind"], "idle">, settle?: string) {
-    if (timer.current) clearTimeout(timer.current);
-    setStatus({ kind, message });
-    if (settle) {
-      timer.current = setTimeout(() => setStatus({ kind: "done", message: settle }), 1200);
-    }
-  }
-
-  function validate(): Errors {
-    const next: Errors = {};
-    if (mode === "register" && !name.trim()) next.name = "Entity / operator name is required";
-    if (!identifier.trim()) next.identifier = "Email or Sovereign ID is required";
-    else if (!validIdentifier) next.identifier = "Enter a valid email address or 0x Sovereign ID";
-    if (password.length < 6) next.password = "Keyphrase must be at least 6 characters";
-    return next;
-  }
-
-  function onSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const next = validate();
-    setErrors(next);
-    if (Object.keys(next).length > 0) {
-      setStatus({ kind: "idle", message: "" });
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const get = (name: string) => String(form.get(name) ?? "");
+    setError(null);
+    setPending(true);
+    const result = register
+      ? await registerMember({ email: get("email"), phone: get("phone"), password: get("password"), pin: get("pin") })
+      : await signIn(get("identifier"), get("password"));
+    setPending(false);
+    if (!result.ok) {
+      setError(result.error);
       return;
     }
-    announce(
-      mode === "register" ? "Checking demo registration..." : "Checking demo sign-in...",
-      "loading",
-      "Demo validation passed. Connect an authentication backend to enable live account access.",
-    );
+    router.replace("/user/home");
   }
 
-  const alternative = (message: string) => {
-    announce(message, "loading", "Demo only — no external identity provider was contacted.");
-  };
-
   return (
-    <main id="auth-content" className={styles.portal} data-theme={mounted ? theme : "light"}>
-      <a href="#auth-form" className={styles.skipLink}>
-        Skip to authentication form
-      </a>
-
-      <header className={styles.topBar}>
-        <div className={styles.topBarInner}>
-          <Link href="/" className={styles.topBrand} aria-label="Veltrixtoken home">
-            <span className={styles.topMark} aria-hidden="true">
-              <ShieldCheck size={18} />
-            </span>
-            <span>Veltrixtoken</span>
-          </Link>
-          <div className={styles.topActions}>
-            <button
-              type="button"
-              className={styles.themeButton}
-              onClick={toggle}
-              aria-pressed={mounted && theme === "dark"}
-              aria-label={mounted && theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-            >
-              {mounted && theme === "dark" ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
-            </button>
-            <Link href="/" className={styles.backLink}>
-              <ArrowLeft size={15} aria-hidden="true" />
-              Back to site
-            </Link>
-          </div>
-        </div>
-      </header>
-
-      <div className={styles.stage}>
-        <div className={styles.glow} aria-hidden="true" />
-
-        <div className={styles.securityTag}>
-          <span className={styles.pulseDot} aria-hidden="true" />
-          <span className={styles.securityLabel}>Demo portal</span>
-          <span className={styles.demoTag}>No live authentication</span>
+    <div className="relative min-h-screen overflow-hidden bg-background">
+      <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-0 h-96 w-96 -translate-x-1/2 rounded-full bg-primary/20 blur-[110px]" />
+      <div className="relative mx-auto flex min-h-screen w-full max-w-md flex-col px-4 py-6">
+        <div className="flex items-center justify-between">
+          <BrandLogo subtitle="Digital wallet experience" />
+          <ThemeToggle />
         </div>
 
-        <section className={styles.card} aria-labelledby="auth-title">
-          <div className={styles.brandBlock}>
-            <BrandMark />
-            <h1 id="auth-title" className={styles.brandTitle}>
-              Veltrix<span className={styles.brandAccent}>token</span>
-            </h1>
-            <p className={styles.brandSub}>Explore the Veltrixtoken digital wallet demo</p>
-          </div>
+        <div className="my-auto py-10">
+          <Eyebrow>{register ? "Create account" : "Member sign in"}</Eyebrow>
+          <h1 className="mt-4 font-display text-4xl font-extrabold leading-tight tracking-tight text-text">
+            {register ? (
+              <>
+                Open your <span className="text-secondary">wallet.</span>
+              </>
+            ) : (
+              <>
+                Welcome <span className="text-secondary">back.</span>
+              </>
+            )}
+          </h1>
+          <p className="mt-3 text-sm leading-6 text-text-muted">
+            {register
+              ? "Create your account and choose a 4-digit secret code. You will use the code to confirm deposits and withdrawals."
+              : "Sign in with your email or phone number to see your balance and requests."}
+          </p>
 
-          <nav className={styles.modeSwitch} aria-label="Authentication mode">
-            <Link
-              href="/auth/login"
-              className={`${styles.modeLink} ${mode === "signin" ? styles.modeLinkActive : ""}`}
-              aria-current={mode === "signin" ? "page" : undefined}
-            >
-              <Lock size={16} aria-hidden="true" />
-              Member Sign In
-            </Link>
-            <Link
-              href="/auth/register"
-              className={`${styles.modeLink} ${mode === "register" ? styles.modeLinkActive : ""}`}
-              aria-current={mode === "register" ? "page" : undefined}
-            >
-              <UserRound size={16} aria-hidden="true" />
-              Create Account
-            </Link>
-          </nav>
-
-          <form id="auth-form" className={styles.form} onSubmit={onSubmit} noValidate>
-            {mode === "register" && (
-              <Field
-                id="auth-name"
-                label="Entity / Operator Name"
-                icon={<UserRound size={18} />}
-                aside={<span className={styles.asideMuted}>Required</span>}
-                value={name}
-                onChange={(value) => setName(value)}
-                placeholder="e.g. Satoshi Vanguard Capital"
-                autoComplete="name"
-                error={errors.name}
-              />
+          <form onSubmit={onSubmit} noValidate className="mt-8 space-y-5 rounded-3xl border border-border bg-surface p-5 sm:p-6">
+            {register ? (
+              <>
+                <Field label="Email" icon={Mail} htmlFor="email">
+                  <input id="email" name="email" type="email" autoComplete="email" required placeholder="you@example.com" className={cn(inputClass, withIcon)} />
+                </Field>
+                <Field label="Phone number" icon={Phone} htmlFor="phone" hint="The number you will pay with, like 0241234567.">
+                  <input id="phone" name="phone" type="tel" autoComplete="tel" inputMode="tel" required placeholder="0241234567" className={cn(inputClass, withIcon)} />
+                </Field>
+              </>
+            ) : (
+              <Field label="Email or phone number" icon={Mail} htmlFor="identifier">
+                <input id="identifier" name="identifier" type="text" autoComplete="username" required placeholder="you@example.com or 0241234567" className={cn(inputClass, withIcon)} />
+              </Field>
             )}
 
-            <Field
-              id="auth-identifier"
-              label="Email or Sovereign ID"
-              icon={<Mail size={18} />}
-              mono
-              value={identifier}
-              onChange={(value) => setIdentifier(value)}
-              placeholder="name@institution.com or 0x..."
-              autoComplete="email"
-              inputMode="email"
-              error={errors.identifier}
-              right={
-                validIdentifier ? (
-                  <span className={styles.verifiedIcon} title="Format validated">
-                    <Check size={14} aria-label="Format validated" />
-                  </span>
-                ) : undefined
-              }
-            />
+            <Field label="Password" icon={Lock} htmlFor="password" hint={register ? "At least 8 characters." : undefined}>
+              <input id="password" name="password" type="password" autoComplete={register ? "new-password" : "current-password"} required minLength={register ? 8 : undefined} placeholder="••••••••" className={cn(inputClass, withIcon)} />
+            </Field>
 
-            <Field
-              id="auth-password"
-              label="Master Keyphrase / Passcode"
-              icon={<KeyRound size={18} />}
-              aside={
-                <button
-                  type="button"
-                  className={styles.asideButton}
-                  onClick={() => announce("Demo only — keyphrase recovery is not connected.", "done")}
-                >
-                  Forgot keyphrase?
-                </button>
-              }
-              mono
-              value={password}
-              onChange={(value) => setPassword(value)}
-              placeholder="Use a made-up password"
-              autoComplete={mode === "register" ? "new-password" : "current-password"}
-              type={showPassword ? "text" : "password"}
-              error={errors.password}
-              right={
-                <button
-                  type="button"
-                  className={styles.inputAction}
-                  onClick={() => setShowPassword((shown) => !shown)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
-                </button>
-              }
-            />
+            {register ? (
+              <Field label="4-digit secret code" icon={KeyRound} htmlFor="pin" hint="Numbers only. Do not share it with anyone.">
+                <input
+                  id="pin"
+                  name="pin"
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={4}
+                  required
+                  placeholder="••••"
+                  onInput={(e) => {
+                    e.currentTarget.value = e.currentTarget.value.replace(/\D/g, "");
+                  }}
+                  className={cn(inputClass, withIcon, "tracking-[0.5em]")}
+                />
+              </Field>
+            ) : null}
 
-            <div className={styles.rememberRow}>
-              <button
-                type="button"
-                className={styles.checkbox}
-                role="checkbox"
-                aria-checked={remember}
-                onClick={() => setRemember((checked) => !checked)}
-              >
-                <span className={`${styles.checkboxBox} ${remember ? styles.checkboxChecked : ""}`} aria-hidden="true">
-                  {remember && <Check size={12} />}
-                </span>
-                <span className={styles.rememberText}>Remember this device (demo)</span>
-              </button>
-            </div>
+            {error ? <FormMessage tone="error">{error}</FormMessage> : null}
 
-            <button type="submit" className={styles.submitButton} disabled={status.kind === "loading"}>
-              {status.kind === "loading" ? <Loader2 size={18} className={styles.spin} aria-hidden="true" /> : <ShieldCheck size={18} aria-hidden="true" />}
-              {mode === "register" ? "Deploy New Vault Account" : "Sign into Workspace"}
+            <button type="submit" disabled={pending} className={btnHighlight}>
+              {pending ? "Please wait…" : register ? "Create my account" : "Sign in"}
             </button>
-
-            <div className={styles.statusRegion} role="status" aria-live="polite">
-              {status.kind !== "idle" && (
-                <p className={styles.status}>
-                  {status.kind === "loading" ? <Loader2 size={15} className={styles.spin} aria-hidden="true" /> : <CheckCircle2 size={15} aria-hidden="true" />}
-                  <span>{status.message}</span>
-                </p>
-              )}
-            </div>
           </form>
 
-          <div className={styles.divider}>
-            <span className={styles.dividerLabel}>Or continue with</span>
-          </div>
-
-          <div className={styles.altGrid}>
-            <button type="button" className={styles.altButton} onClick={() => alternative("Simulating passkey sign-in...")}>
-              <span className={styles.altIconWrap}><Fingerprint size={18} aria-hidden="true" /></span>
-              <span className={styles.altText}>
-                <span className={styles.altTitle}>FIDO2 / Key</span>
-                <span className={styles.altSub}>YubiKey / Bio</span>
-              </span>
-            </button>
-            <button type="button" className={styles.altButton} onClick={() => alternative("Simulating wallet sign-in...")}>
-              <span className={styles.altIconWrap}><Wallet size={18} aria-hidden="true" /></span>
-              <span className={styles.altText}>
-                <span className={styles.altTitle}>Web3 Direct</span>
-                <span className={styles.altSub}>EVM &amp; Solana</span>
-              </span>
-            </button>
-            <button type="button" className={styles.altButton} onClick={() => alternative("Simulating Google sign-in...")}>
-              <span className={styles.altIconWrap}><GoogleMark /></span>
-              <span className={styles.altText}>
-                <span className={styles.altTitle}>Google SSO</span>
-                <span className={styles.altSub}>Demo</span>
-              </span>
-            </button>
-          </div>
-        </section>
-
-        <div className={styles.ribbon}>
-          <div className={styles.ribbonList}>
-            <span className={styles.badge}><ShieldCheck size={14} aria-hidden="true" />Demo only</span>
-            <span className={styles.ribbonDot} aria-hidden="true">•</span>
-            <span className={styles.badge}><CheckCircle2 size={14} aria-hidden="true" />Sign-in is simulated</span>
-            <span className={styles.ribbonDot} aria-hidden="true">•</span>
-            <span className={styles.badge}><Lock size={14} aria-hidden="true" />No account is created</span>
-          </div>
+          <p className="mt-6 text-center text-sm text-text-muted">
+            {register ? "Already a member? " : "New here? "}
+            <Link href={register ? "/auth/login" : "/auth/register"} className="font-bold text-secondary hover:underline">
+              {register ? "Sign in" : "Create an account"}
+            </Link>
+          </p>
+          <p className="mt-4 text-center text-xs leading-5 text-text-muted">Demo build: your account is saved in this browser only.</p>
         </div>
-
-        <p className={styles.finePrint}>This demo holds no security certifications and does not authenticate anyone.</p>
-
-        <p className={styles.footnote}>
-          Policy links are placeholders.{" "}
-          <button type="button" className={styles.footLink} onClick={() => announce("Demo only — policy pages are not connected.", "done")}>
-            Privacy Disclosure
-          </button>{" "}
-          &amp;{" "}
-          <button type="button" className={styles.footLink} onClick={() => announce("Demo only — policy pages are not connected.", "done")}>
-            Key Management Rules
-          </button>
-        </p>
       </div>
-    </main>
+    </div>
   );
 }

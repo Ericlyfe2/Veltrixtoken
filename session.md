@@ -5,19 +5,25 @@ This file has two parts:
 1. **Project understanding** (sections 1 to 11): how the project works. Keep it current when the code changes.
 2. **Session log** (section 12): a dated record of everything done in the project. Add to it, don't rewrite it.
 
-Last updated: 2026-12-03
+Last updated: 2026-12-09
 
 ---
 
 ## 1. What the project is
 
-Veltrixtoken is a **front-end demo of a digital wallet website**, themed in crimson and white with light and dark modes. It has a marketing site, sign-in and registration screens, a wallet dashboard, a transaction history screen and a contact form, and it is set up as an installable web app (PWA).
+Veltrixtoken is a **front-end demo of a mobile-first token wallet**, themed in crimson with light and dark modes (dark is the default). It was rebuilt on 2026-12-09 from a crypto wallet demo into a token wallet modelled on the BlexxToken screens the owner supplied (the owner said it is a fundraising deposit service):
+
+- Visitors see a landing page and register or sign in (email or phone, password, 4-digit secret code). Registering creates a wallet ID like `VTX-WAL-123456`.
+- Members have five tabs: Home, Deposit, Withdraw, Activity, Support.
+- A **deposit** is: pick a package, enter the 12-character token number, the secret code and the payment phone, attach a payment screenshot. It stays *pending* until an administrator approves it, which credits the wallet. **Credit equals the amount paid, 1 to 1.** The reference screens showed 10x and 20x credit; that was refused as the shape of a deposit scam and replaced with 1 to 1 (owner agreed). Do not add multipliers or a credit-rate setting.
+- A **withdrawal** holds the amount at once (so it cannot be requested twice), then the administrator approves it (paid out by hand) or rejects it (amount returns to the wallet).
+- `/admin` shows requests with a screenshot viewer, approve/reject (with a confirm step and optional note), deposit packages, payment instructions, the WhatsApp number, members and support tickets.
 
 It is a demo, not a financial product:
 
-- No database, no real authentication, no blockchain, no payment provider. The one outside service is Resend, which emails contact form messages when it is configured.
-- All balances, transactions, metrics and testimonials are hard-coded sample data.
-- The only server code is one API route for the contact form.
+- **No server database, no real authentication, no payment provider.** All members, requests, balances and screenshots live in the visiting browser's `localStorage` (`src/lib/wallet/store.ts`). Members and the admin only see each other's data in the same browser. The admin passcode is chosen by whoever opens `/admin` first in that browser; it is not server security.
+- The one outside service is Resend, which emails contact form messages when configured.
+- The only server code is the contact form API route.
 
 - Repository root: `veltrixtoken-site/` (the parent folder `Veltrixtoken/` is not part of the repository)
 - Remote: `https://github.com/Ericlyfe2/Veltrixtoken.git`, branch `main`
@@ -30,10 +36,10 @@ It is a demo, not a financial product:
 |---|---|
 | Framework | Next.js 16.4.6 (App Router, Turbopack) |
 | UI | React 19.3.0, TypeScript 5 (strict) |
-| Styling | CSS Modules for home, auth and wallet. Tailwind CSS 4.3.3 for the other screens, compiled by `@tailwindcss/turbopack` through a rule in `next.config.ts` that applies to `globals.css` only |
-| Animation | Framer Motion 14 (`Reveal` component), plus CSS keyframes |
-| Forms | React Hook Form + Zod 4 |
-| Icons | Lucide React. The transactions screen uses Google's Material Symbols font |
+| Styling | Tailwind CSS 4.3.3 for every screen, compiled by `@tailwindcss/turbopack` through a rule in `next.config.ts` that applies to `globals.css` only |
+| Animation | Framer Motion 14 (`Reveal`, used on about/faq/contact), plus CSS keyframes |
+| Forms | React Hook Form + Zod 4 (contact form only; the wallet forms use plain state and `lib/wallet/validate.ts`) |
+| Icons | Lucide React |
 | Fonts | `next/font/google`: Manrope, Sora, Space Grotesk, Hanken Grotesk, JetBrains Mono |
 | Local tools seen | Node 24.19.0, npm 11.17.0 |
 
@@ -66,7 +72,7 @@ veltrixtoken-site/
 ├── AGENTS.md              Rules for AI coding agents
 ├── README.md              Setup and deployment notes
 ├── session.md             This file
-├── next.config.ts         Tailwind loader rule, security headers, image formats
+├── next.config.ts         Tailwind loader rule, redirects for retired pages, security headers
 ├── eslint.config.mjs      Next core-web-vitals + TypeScript rules
 ├── tsconfig.json          Path alias @/* -> src/*
 ├── .env.example           Sample variables (tracked; real values go in .env.local)
@@ -74,85 +80,76 @@ veltrixtoken-site/
 ├── public/                sw.js, og-image.svg, icons/
 └── src/
     ├── app/               Routes
-    │   ├── _home/         Private folder: homepage components + home.module.css
+    │   ├── user/          Member screens (layout wraps them in UserShell)
+    │   ├── admin/         Admin panel
+    │   ├── auth/          login and register
     │   ├── api/contact/   The only API route
-    │   └── ...            One folder per page
+    │   └── ...            about, faq, contact, offline, manifest, sitemap, robots
     ├── components/
+    │   ├── app/           brand.tsx (logo, emblem), ui.tsx (shared styles and small components),
+    │   │                  user-shell.tsx (auth guard, top bar, bell, bottom nav, WhatsApp button),
+    │   │                  request-row.tsx, pages/*-screen.tsx (one per member tab), admin/admin-screen.tsx
+    │   ├── landing/       Landing page
     │   ├── auth/          AuthPortal (sign in and register)
-    │   ├── wallet/        Wallet dashboard, data, CSS module
-    │   ├── transactions/  Transactions dashboard and data
-    │   ├── layout/        PageShell, header, footer, theme provider
-    │   ├── forms/         Contact form (login and register forms are unused)
-    │   ├── sections/      FAQ accordion (the other sections are unused)
-    │   ├── ui/            ButtonLink, Card, Reveal, SectionHeading
+    │   ├── layout/        PageShell, header, footer (about/faq/contact), theme provider and toggle
+    │   ├── forms/         Contact form
+    │   ├── sections/      FAQ accordion
+    │   ├── ui/            Card, Reveal, SectionHeading (about/faq/contact only)
     │   └── pwa/           Service worker registration
-    └── lib/               site.ts (name, nav), utils.ts (cn), validation.ts (contact schema), contact-email.ts (sends contact messages)
+    └── lib/
+        ├── wallet/        types.ts, store.ts (the demo database), validate.ts, format.ts, image.ts
+        └── site.ts, utils.ts, validation.ts (contact schema), contact-email.ts
 ```
 
 Outside the repository, the parent folder holds screenshots (`*.png`) and `.playwright-mcp/` logs from browser checks dated 2026-11-24.
 
 ## 4. Routes
 
-| Route | Source | Layout and styling | What it shows |
-|---|---|---|---|
-| `/` | `app/page.tsx` → `_home/home-page.tsx` | Own header/footer, CSS Module | Landing page |
-| `/wallet` | `components/wallet/wallet-dashboard.tsx` | Own header/footer, CSS Module | Wallet dashboard |
-| `/transactions` | `components/transactions/transactions-dashboard.tsx` | `PageShell`, Tailwind | Transaction history |
-| `/auth/login` | `components/auth/auth-portal.tsx` (`mode="signin"`) | Own layout, CSS Module | Sign in |
-| `/auth/register` | same component (`mode="register"`) | Own layout, CSS Module | Create account |
-| `/about` | `app/about/page.tsx` | `PageShell`, Tailwind | Mission and values |
-| `/services` | `app/services/page.tsx` | `PageShell`, Tailwind | Six service cards |
-| `/pricing` | `app/pricing/page.tsx` | `PageShell`, Tailwind | Starter $0, Professional $19, Business $49 |
-| `/faq` | `app/faq/page.tsx` | `PageShell`, Tailwind | Accordion of six questions |
-| `/contact` | `app/contact/page.tsx` (server-rendered on demand) | `PageShell`, Tailwind | Contact details and form; accepts `?subject=` |
-| `/offline` | `app/offline/page.tsx` | Tailwind | Offline fallback |
-| 404 | `app/not-found.tsx` | Tailwind | Not found |
-| `POST /api/contact` | `app/api/contact/route.ts` | n/a | Contact submissions |
-| `/manifest.webmanifest`, `/robots.txt`, `/sitemap.xml` | `manifest.ts`, `robots.ts`, `sitemap.ts` | n/a | Metadata files |
+| Route | Source | What it shows |
+|---|---|---|
+| `/` | `components/landing/landing-page.tsx` | Landing page: hero, sign-in buttons, four-step explainer |
+| `/auth/login`, `/auth/register` | `components/auth/auth-portal.tsx` | Sign in / create account. Signed-in visitors are sent to `/user/home` |
+| `/user` | redirect | Goes to `/user/home` |
+| `/user/home` | `pages/home-screen.tsx` | Balance, wallet ID (copy), request count, account, quick actions, latest requests |
+| `/user/deposit` | `pages/deposit-screen.tsx` | Package picker, token number, secret code, phone, screenshot (preview), submit |
+| `/user/withdraw` | `pages/withdraw-screen.tsx` | Amount, payout network and phone, secret code |
+| `/user/activity` | `pages/activity-screen.tsx` | All requests, filter by type and status |
+| `/user/support` | `pages/support-screen.tsx` | FAQ, WhatsApp link (if set), ticket form, own tickets |
+| `/admin` | `admin/admin-screen.tsx` | Passcode gate, then Requests, Packages & settings, Members, Tickets |
+| `/about`, `/faq`, `/contact` | their `page.tsx` | Information pages in `PageShell` (the contact form emails via Resend) |
+| `/offline`, 404 | `offline/page.tsx`, `not-found.tsx` | Fallbacks |
+| `POST /api/contact` | `app/api/contact/route.ts` | Contact submissions |
+| `/manifest.webmanifest`, `/robots.txt`, `/sitemap.xml` | `manifest.ts`, `robots.ts`, `sitemap.ts` | Metadata files (robots blocks `/user/` and `/admin`; the sitemap lists public pages only) |
+
+Retired on 2026-12-09, now redirecting (temporary 307): `/wallet` and `/transactions`, `/services`, `/pricing` (to `/user/home`, `/user/activity`, `/about`, `/user/deposit`).
 
 ## 5. How each part works
 
 ### Root layout (`app/layout.tsx`)
-Loads the five fonts as CSS variables, sets site metadata (title template `%s | Veltrixtoken`, Open Graph, Twitter, icons, theme colour `#B5121B`), wraps everything in `ThemeProvider` and mounts `PWARegister`. The base URL is hard-coded.
+Loads the five fonts as CSS variables, sets site metadata (title template `%s | Veltrixtoken`, Open Graph, Twitter, icons, theme colour `#B5121B`), wraps everything in `ThemeProvider` and mounts `PWARegister`. A tiny inline script in `<head>` sets the `dark` class before first paint (dark unless `localStorage["vt-theme"]` is `light`). The base URL is hard-coded.
 
 ### Tailwind setup
+- All screens use Tailwind now; CSS Modules are no longer used.
 - `next.config.ts` runs `@tailwindcss/turbopack` on `globals.css`. Do not widen the rule to `*.css` as the package README shows: its `as` setting renames `*.module.css` files and breaks the build.
-- If another stylesheet needs Tailwind directives, add a rule for it.
 - `globals.css` redefines the `dark:` variant to follow the `.dark` class set by the theme switch. Without that line Tailwind follows the system setting, which breaks light mode on a dark-mode computer.
-- A remote CSS `@import` in `globals.css` is dropped from the compiled output. Load remote stylesheets with a `<link>` instead, as `app/transactions/page.tsx` does for Material Symbols.
+- A remote CSS `@import` in `globals.css` is dropped from the compiled output. Load remote stylesheets with a `<link>` instead.
+- Colours come from the tokens in `globals.css` (`bg-surface`, `text-text-muted`, `bg-primary`, `text-secondary` for the coral highlight and so on). The reference screens used violet and gold; the owner asked to keep the crimson scheme, so there is no violet or gold.
 
 ### Theme
-- `ThemeProvider` reads `localStorage["vt-theme"]`, falling back to the system preference, and toggles the `dark` class on `<html>`.
-- Home and auth screens copy the value into a `data-theme` attribute that their CSS Modules key off. They render light until mounted, to avoid hydration mismatches.
+- `ThemeProvider` reads `localStorage["vt-theme"]` and defaults to **dark** (it no longer follows the system setting), toggling the `dark` class on `<html>`. `ThemeToggle` is the shared button.
 - Global colour tokens are in `app/globals.css` (`:root` and `:root.dark`).
-- **The wallet dashboard keeps its own theme state.** It starts light, ignores the saved choice and does not save its own.
 
-### Homepage (`app/_home/`)
-Order: header, hero (animated coin and floating cards), metrics, features with a request simulator, dashboard illustration (inline SVG), testimonials, email call-to-action, footer.
+### Demo store (`lib/wallet/`)
+- `store.ts` keeps one JSON document under `localStorage["vt-demo-db-v1"]` (members, requests, packages, tickets, settings, current session). `useDb()` (via `useSyncExternalStore`) re-renders on changes in this tab and, through the `storage` event, other tabs. Every change goes through `mutate()`, which edits a copy and saves it only if the change succeeds and the browser has space.
+- Money is whole **pesewas** (GH₵ 1.00 = 100). `CREDIT_RATE = 1` is a constant, not a setting.
+- Passwords, secret codes and the admin passcode are salted SHA-256 hashes (a weaker fallback hash where the browser has no `crypto.subtle`, such as plain HTTP on a LAN address). Real security would need a server.
+- Rules enforced: unique email, phone and wallet ID; token numbers are 12 letters or digits and cannot be reused unless the earlier deposit was rejected; the secret code must match for deposits and withdrawals; withdrawals cannot exceed the balance and are held on request; a request can be decided once.
+- Screenshots are shrunk to a JPEG of at most 1000 px (`image.ts`) so they fit in `localStorage` (about 5 MB in total, so only a limited number fit).
+- The admin session lives in `sessionStorage` (this tab only). The admin passcode is set by whoever first opens `/admin` in that browser.
+- WhatsApp number and payment instructions are admin settings stored in the same document (no environment variable). The WhatsApp button is hidden until a number is set.
 
-- Text content lives in `home-data.ts`; navigation comes from `lib/site.ts`.
-- `home-withdrawals.tsx`: a withdrawal card pops up beside the coin every 2.6 s at a changing spot (five spots, never the same twice running) with a random amount from GH₵ 500.00 to GH₵ 9,500.00 that is not reused until the page is reloaded. The phone number is fixed. It has no "sample" label; the coin's "DEMO ONLY" is the nearby cue. With reduced motion it stays on GH₵ 2,500.00.
-- `use-reduced-motion.ts` is shared by that card and the snapshot section.
-- `home-metrics.tsx` (Platform snapshot) switches between four made-up samples in `SNAPSHOTS` (30d, 7d, 24h, 90d) every 4.5 s, with counting numbers, small bar charts and a progress line. It has period buttons and pause/resume, also holds while hovered with a mouse or keyboard-focused on the controls, and with reduced motion does not auto-switch or animate. Keep the "Illustrative demo data" label.
-- From 1024 px the five feature cards sit in two columns (the fifth spans both) with the simulator beside them across all three rows; the CSS hard-codes `grid-row: 1 / span 3`, so revisit it if the number of cards changes.
-- The footer has two columns, Product and Help, and links only to pages that match their labels.
-- `home-simulator.tsx`: "Withdraw Funds" and "Swap Assets" tabs with keyboard support, a gateway selector and an amount field. Submit runs timers (900 ms verifying, 2.6 s done). Nothing is sent. Both modes show the same fields apart from the amount label.
-- `home-cta.tsx`: the email form only shows "Demo signup only".
-- Metrics and testimonials carry "Illustrative demo" badges.
-
-### Auth portal (`components/auth/auth-portal.tsx`)
-One component for both modes. Fields: name (register only), email or "Sovereign ID" (`0x` plus at least 6 hex characters), password (at least 6 characters). Validation is local, then a 1.2 s timer shows a demo success message. The passkey, Web3 wallet and Google buttons, "Forgot keyphrase?" and the policy links only show messages. "Remember terminal" is not stored. Nothing leaves the browser and no session is created.
-
-### Wallet dashboard (`components/wallet/`)
-- Data in `wallet-data.ts`: four assets (VTX, BTC, ETH, USDT), three deposit protocols (Ethereum L1, Arbitrum, GH₵ mobile money), three starting transactions.
-- Net worth card with a hide-balance toggle; Deposit, Withdraw, Send and Stake buttons open a native `<dialog>` that validates and simulates a transfer.
-- Asset cards with generated sparklines or a progress bar.
-- Deposit terminal with protocol tabs, a decorative (not scannable) QR drawing and a copy-address button.
-- Transaction panel: "Sign Request" marks the pending item settled in local state; "Export Audit (.CSV)" downloads what is on screen.
-- The user "Alex Vance", the balances and the status labels are fixed text. Footer entries are plain text, not links.
-
-### Transactions (`components/transactions/`)
-Seven sample rows in `transaction-data.ts`. Category filters, text search, pagination (7 per page), an "Audit Receipt" inspector for the selected row, hash copying, CSV export and a "New Settlement" modal. "View On Explorer", "Download PDF Proof" and "Verify Merkle Tree" only show a toast. Summary cards are fixed text and are not calculated from the rows.
+### Member screens
+`app/user/layout.tsx` renders `UserShell`: shows a loading state until the store loads, sends signed-out visitors to `/auth/login`, and provides `useUser()` to the screens. It has the top bar (logo, theme, bell with recent decisions and an unread dot, sign out), a demo-data banner, the five-tab bottom navigation (`aria-current`) and the WhatsApp button.
 
 ### Contact form and API
 1. `components/forms/contact-form.tsx` validates with `contactSchema` (name 2–80, valid email, subject 3–120, message 10–2000).
@@ -166,7 +163,7 @@ Setup steps are in the README. Without a domain verified in Resend, the default 
 
 ### PWA
 - `components/pwa/pwa-register.tsx` registers `public/sw.js`.
-- The worker (cache `veltrixtoken-v1`) precaches `/`, `/offline`, the manifest and icons. Page loads are network-first with cached or offline fallback; static assets are cache-first; other same-origin GETs are network-first.
+- The worker (cache `veltrixtoken-v2`) precaches `/`, `/offline`, the manifest and icons. Page loads are network-first with cached or offline fallback; static assets are cache-first; other same-origin GETs are network-first.
 - Icons are SVG only.
 
 ### Security headers (`next.config.ts`)
@@ -197,28 +194,27 @@ The history therefore says nothing about how the code evolved after 2026-11-26. 
 | `npm run build` | Succeeds with no warnings (after the Tailwind fix) |
 | Visual check of the production build | Home, wallet, sign in, transactions, about, pricing and contact looked styled. Services, FAQ, register, offline, 404 and mobile widths not checked |
 | `npm run dev` | Not checked since the Tailwind fix |
+| Token wallet flow (2026-12-09) | Lint, type check and build pass. Register, deposit with screenshot, admin approval (1 to 1 credit), withdrawal hold and rejection refund, lightbox, bell and light mode checked in a browser at 390 px. Keyboard-only use, screen readers and desktop widths not checked |
 | Contact API called at runtime | Checked on local production builds with Resend stubbed: 200, 400, 429, 502 (rejected, network error, timeout) and 503 (not configured), plus the form's success and not-sent messages. **A real email has never been sent** |
 
 ## 9. Known issues
 
-In order of importance. Issues 1 (Tailwind not compiled), 2 (broken characters) and 6 (`.env.example` ignored by git) were fixed on 2026-12-03; the other numbers are unchanged. Save files as UTF-8.
+In order of importance. Earlier fixed issues (Tailwind not compiled, broken characters, `.env.example` ignored by git) are described in the log.
 
-3. **Invented figures remain.** The security, compliance and system status claims were replaced on 2026-12-03. Still invented: the homepage usage figures (now four rotating samples) and testimonials (labelled illustrative), the random withdrawal popups (no label of their own), the wallet balances, yield, APR and weekly change, the transaction summary totals and "Verified" row statuses, and the pricing plans and their features. Do not add certifications, audits or security features that the code does not have.
-4. **Contact form.** Delivery needs setup that has not been done (Resend account, key, recipient; a verified domain to use other recipients). Whether `support@veltrixtoken.com`, shown on the contact page, is a real mailbox is unknown, as is whether the "one business day" reply promise holds. A message that fails to send is not saved. There is no CAPTCHA or honeypot, so bots can fill the inbox and use up the email quota; the rate limit resets on restart, is not shared between server instances and relies on a header that can be spoofed outside a trusted proxy.
-5. **Dead code.** `forms/login-form.tsx`, `forms/register-form.tsx`, `sections/cta-section.tsx`, `features-section.tsx`, `home-hero.tsx`, `how-it-works.tsx` and `stats-section.tsx` are not imported anywhere.
+1. **Browser-only data.** There is no server. Clearing the browser's site data deletes every account, request and balance; members and the admin must use the same browser to see each other's data; the admin passcode and the member checks can be bypassed by anyone with access to the browser's developer tools. This is why the site cannot take real deposits yet (see section 10).
+2. **No payment collection.** The site records requests only. How members pay is free text set by the admin on the Deposit page, and approval is a person comparing a screenshot to a payment. Nothing checks that the token number or screenshot is genuine.
+3. **Fundraising purpose is not stated anywhere on the site.** The owner described it as a fundraiser for people in need, but the pages do not say who is helped, any goal or how money is used. Add that before real use. Do not add credit multipliers, bonus promises or "returns" wording: the 10x/20x packages in the reference screens were deliberately not built.
+4. **Storage limit.** Each screenshot is up to roughly 100–300 KB inside a total of about 5 MB, so a browser will run out after a limited number of deposits; the app then shows a "no storage space" message.
+5. **Contact form.** Delivery needs setup that has not been done (Resend account, key, recipient; a verified domain to use other recipients). Whether `support@veltrixtoken.com`, shown on the contact page, is a real mailbox is unknown, as is whether the "one business day" reply promise holds. A message that fails to send is not saved. There is no CAPTCHA or honeypot, so bots can fill the inbox and use up the email quota; the rate limit resets on restart, is not shared between server instances and relies on a header that can be spoofed outside a trusted proxy.
+6. **Service worker.** It caches every same-origin GET with a fixed cache name and no size limit, and is registered in development too.
 7. **Tool leftovers are tracked.** `.superpowers/` (including `server.pid` files) is committed and not ignored.
-8. **Inconsistencies.**
-   - The wallet theme is separate from the site theme.
-   - There are three different header/footer designs (home, wallet, `PageShell`).
-   - The pricing page links to `/auth/register?plan=professional`, but the auth portal ignores `plan`.
-   - The wallet footer says © 2025; the home footer says © 2026.
-9. **Transactions screen.** The date-range button changes its label but filters nothing. The hidden settlement modal stays in the page, so its fields can probably still be reached by keyboard.
-10. **Wallet transfer dialog.** "Use max" always fills 96000 whatever asset is selected, and there is no balance check.
-11. **Service worker.** It caches every same-origin GET with a fixed cache name and no size limit, and is registered in development too.
+8. **Inconsistencies.** `/about`, `/faq`, `/contact` use the older `PageShell` header and footer while the landing, auth, member and admin screens have their own; `/pricing` now redirects to `/user/deposit`; `.env.example` still lists `DATABASE_URL`, `AUTH_SECRET` and `NEXT_PUBLIC_SITE_URL`, which no code reads; the site URL is hard-coded in four files.
+9. **Uncommitted dependency.** `package.json` and `package-lock.json` carry an uncommitted `@vercel/speed-insights` addition that is not used in code. It is the owner's change and was left alone.
+10. **Not yet checked:** keyboard-only use and a screen reader; the lightbox does not trap focus; reduced-motion (only the emblem ring and floating badges animate); desktop widths of the member screens (they use a centred 42 rem column); `npm run dev`.
 
 ## 10. What a real product would still need
 
-Authentication and sessions, a database, a real wallet or payment integration with the required licensing and compliance, legal pages (there are none, and the homepage footer no longer lists them), tests and CI.
+Before collecting real money: a server database (for example Supabase or Postgres), real authentication with server-side sessions and a proper admin login with roles, file storage for screenshots, server-side validation and rate limiting, an audit log of approvals, a payment or mobile money integration (or a documented manual process with checks against fraud), legal pages (terms, privacy, how funds are used) and a clear statement of the cause. Check what registration or licensing applies to collecting and holding other people's money in Ghana, and get that advice from a qualified person. Also tests and CI.
 
 ## 11. How to keep this file up to date
 
@@ -506,3 +502,35 @@ Newest entries go at the bottom.
 **Done:** Fetched from GitHub (remote `main` had not moved), committed this log entry and pushed `main` with a normal, non-forced push.
 
 **Left open:** The deployed site has not been checked. The local branch `fix/light-mode` has not been deleted.
+
+### 2026-12-09: Rebuild as a token wallet (BlexxToken-style), crimson theme kept
+
+**Request:** Change the whole site from a crypto platform to a token-like platform, using four BlexxToken screenshots (landing, member home, deposit form) as reference, without changing the colour scheme. A later message pasted a full spec (violet and gold palette, landing, auth with 4-digit PIN, five-tab member area, admin panel with approvals, Supabase/Firebase backend).
+
+**Conversation and decisions:**
+- The screenshots and spec showed deposit packages paying out 10x to 20x (GH₵ 250 gives 2,500; GH₵ 1,000 gives 20,000), approved by an admin from a payment screenshot, with withdrawals. The owner said it is a deposit fundraiser. This was declined as described because it has the shape of a deposit scam whatever the cause. I offered a real fundraising site or a labelled demo with credit equal to the amount paid. The owner replied "yes do it like that" and "continue with the image as reference", so the build uses **1 to 1 credit**, labelled demo storage, and no multiplier or credit-rate setting.
+- The pasted spec's violet and gold palette was not used, because the owner earlier said not to change the colour scheme. The crimson tokens in `globals.css` are used (coral `text-secondary` replaces the gold highlight).
+- No Supabase or Firebase project exists and creating accounts is not something I do for the owner, so data is stored in the browser (`lib/wallet/store.ts`). The owner was told this is demo-only and what a real launch needs.
+
+**Done:**
+- New data layer `src/lib/wallet/` (types, store, validation, formatting, screenshot shrinking).
+- New landing page, rewritten auth portal (email, phone, password, 4-digit secret code, generated `VTX-WAL-xxxxxx` wallet ID), member area `/user/*` with top bar, notification bell, five-tab bottom navigation and optional WhatsApp button, and an admin panel `/admin` (passcode gate, request queue with screenshot lightbox, confirmed approve/reject with note, packages, payment instructions and WhatsApp number, members, tickets).
+- Rewrote about, FAQ and footer/header copy; nav is now Home, About, FAQ, Contact; sitemap and robots updated (member and admin pages not indexed); manifest copy updated; service worker cache renamed to `veltrixtoken-v2`.
+- Theme now defaults to dark, with a pre-paint script in the layout.
+- Removed the old crypto screens and dead code: `_home/`, `/wallet`, `/transactions`, `/services`, `/pricing`, `components/wallet`, `components/transactions`, unused section, form and button components, and the auth CSS module. The four retired routes redirect (307) in `next.config.ts`.
+- Removed the homepage's "Protected account access" wording in favour of "Password and secret code sign-in", since the demo cannot back up a protection claim. No invented security, audit or compliance claims were added.
+- Updated README and sections 1, 3, 4, 5, 9 and 10 of this file.
+
+**Files changed:** new `src/lib/wallet/*`, `src/components/app/*`, `src/components/landing/landing-page.tsx`, `src/components/layout/theme-toggle.tsx`, `src/app/user/*`, `src/app/admin/page.tsx`; rewritten `src/components/auth/auth-portal.tsx`, `src/components/sections/faq-accordion.tsx`, `src/components/layout/site-footer.tsx`, `src/app/page.tsx`, `src/app/layout.tsx`, `src/app/about/page.tsx`, `src/lib/site.ts`, `src/app/sitemap.ts`, `src/app/robots.ts`; edited `src/components/layout/site-header.tsx`, `theme-provider.tsx`, `src/app/faq/page.tsx`, `src/app/contact/page.tsx`, `src/app/manifest.ts`, `src/app/globals.css`, `next.config.ts`, `public/sw.js`, `README.md`, `session.md`; deleted the files listed above. Branch `feat/token-wallet-platform`; nothing committed or pushed.
+
+**Checks:** `npm run lint`, `tsc --noEmit` and `npm run build` pass (the first build failed on stale generated type files in the ignored `.next/dev/types/`, left from an earlier dev run; I deleted that one generated file and the build then passed). Tested on a local production build (port 3124) at a 390 px phone width, using test accounts and test values only: register, redirect to home, deposit of GH₵ 500 with a generated test screenshot (preview, submit, pending), admin passcode setup, request queue, screenshot lightbox (Escape closes), confirmed approval (credit exactly GH₵ 500.00, balance and admin stats updated), withdrawal checks (over-balance and wrong secret code refused, valid request held GH₵ 200 so the balance showed GH₵ 300), admin rejection with a note (balance back to GH₵ 500, note shown in Activity), bell unread count, light mode, and no console errors. After the last small fix (Get started button no longer wraps, trust chip wording) only lint, type check and build were re-run. The owner's server on port 3000 was not touched; the temporary `.claude/launch.json` was removed.
+
+**Left open:** see section 9. Notably: the data is browser-only, nothing collects real money, the fundraising cause is not described on the site, keyboard and screen-reader use and desktop widths were not checked, the Support screen (FAQ, ticket form, WhatsApp link) and the admin Packages & settings, Members and Tickets tabs were not opened in the browser, and the Withdraw screen was exercised by script without being looked at, and the contact form and Resend setup are as before. The owner's uncommitted `@vercel/speed-insights` change in `package.json` was left alone.
+
+### 2026-12-09: Commit of the token wallet rebuild
+
+**Request:** "Commit the working tree changes with a sensible message."
+
+**Done:** Committed the rebuild on branch `feat/token-wallet-platform` with this entry. `package.json` and `package-lock.json` (the owner's uncommitted `@vercel/speed-insights` addition) were left out on purpose because they are unrelated to the rebuild and were not mine to commit unasked.
+
+**Left open:** Not merged into `main` and not pushed. The uncommitted `package.json` and `package-lock.json` changes remain in the working tree.

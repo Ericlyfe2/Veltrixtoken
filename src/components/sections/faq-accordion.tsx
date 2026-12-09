@@ -4,12 +4,13 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const faqs = [
-  { q: "What is Veltrixtoken?", a: "Veltrixtoken is a premium digital wallet workspace for managing account activity, requests, and support in one clear interface." },
-  { q: "Is Veltrixtoken a real bank or financial institution?", a: "No. Veltrixtoken is a digital workspace experience. Any real financial services, custody, or payment processing would require proper licensing, compliance, and third-party integrations." },
-  { q: "Can I install Veltrixtoken on my phone?", a: "Yes. Veltrixtoken is built as a Progressive Web App, so you can install it to your home screen on supported devices for an app-like experience." },
-  { q: "Does the contact form really work?", a: "The form checks your input and sends your message to the site team by email. It only confirms once the email service has accepted the message. If delivery is not set up or fails, the form tells you the message was not sent." },
-  { q: "How is my data handled?", a: "This is a demo. The sign-in and registration screens send nothing. Contact messages, including your name and email address, are passed to Resend, a third-party email service, and delivered to the site team's inbox. This site does not save them to a database. Please do not include sensitive information." },
-  { q: "Do you offer dark mode?", a: "Yes. You can toggle light and dark themes, and your preference is saved on your device." },
+  { q: "How much wallet credit do I get for a deposit?", a: "Exactly what you pay. A GH₵ 250 package adds GH₵ 250.00 of wallet credit once an administrator approves it." },
+  { q: "When is my credit added?", a: "Only after an administrator checks your payment screenshot and token number and approves the request. Until then the request shows as Pending." },
+  { q: "What if my deposit is rejected?", a: "Nothing is credited. The administrator may leave a note, such as an unclear screenshot, and you can submit a new deposit." },
+  { q: "How do withdrawals work?", a: "You request an amount up to your available balance. It is held straight away. If it is approved it is paid out to your phone number, and if it is rejected it returns to your wallet." },
+  { q: "Is real money moving on this site?", a: "Not yet. This is a demo build: accounts, balances and requests are saved in your own browser, and there is no server database or payment connection." },
+  { q: "Can I install Veltrixtoken on my phone?", a: "Yes. The site is a Progressive Web App, so supported phones offer to add it to your home screen." },
+  { q: "Does the contact form really work?", a: "The form checks your input and sends your message to the site team by email. It only confirms once the email service has accepted the message. If delivery is not set up or fails, it tells you the message was not sent. Messages are passed to Resend, a third-party email service, and are not saved on this site." },
 ];
 
 export function FAQAccordion() {
