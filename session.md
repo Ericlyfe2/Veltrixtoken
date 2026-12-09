@@ -534,3 +534,11 @@ Newest entries go at the bottom.
 **Done:** Committed the rebuild on branch `feat/token-wallet-platform` with this entry. `package.json` and `package-lock.json` (the owner's uncommitted `@vercel/speed-insights` addition) were left out on purpose because they are unrelated to the rebuild and were not mine to commit unasked.
 
 **Left open:** Not merged into `main` and not pushed. The uncommitted `package.json` and `package-lock.json` changes remain in the working tree.
+
+### 2026-12-09: Merge of the token wallet rebuild
+
+**Request:** "Yes, merge it."
+
+**Done:** Committed this log entry on `feat/token-wallet-platform`, then fast-forwarded local `main` to that branch and re-ran lint, the type check and the production build on `main`. The owner's uncommitted `package.json` and `package-lock.json` changes were left alone.
+
+**Left open:** Not pushed. The local branches (`feat/token-wallet-platform` and earlier ones) have not been deleted.
