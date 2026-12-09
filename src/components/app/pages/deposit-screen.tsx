@@ -5,21 +5,21 @@ import { ArrowDownToLine, CheckCircle2, FileText, Lock, Phone, ShieldCheck, Uplo
 import { btnGhost, btnHighlight, Eyebrow, Field, FormMessage, HeroCard, inputClass, Panel, withIcon } from "@/components/app/ui";
 import { useUser } from "@/components/app/user-shell";
 import { cn } from "@/lib/utils";
+import { api } from "@/lib/api/client";
 import { formatCedis, formatMoney } from "@/lib/wallet/format";
-import { prepareScreenshot } from "@/lib/wallet/image";
-import { submitDeposit } from "@/lib/wallet/store";
+import { prepareScreenshot, type PreparedScreenshot } from "@/lib/wallet/image";
 import type { WalletRequest } from "@/lib/wallet/types";
 
 export function DepositScreen() {
-  const { db, member } = useUser();
-  const packages = db.packages.filter((p) => p.active).sort((a, b) => a.amount - b.amount);
-  const instructions = db.settings.paymentInstructions;
+  const { data, member, refresh } = useUser();
+  const packages = data.packages.filter((p) => p.active).sort((a, b) => a.amount - b.amount);
+  const instructions = data.settings.paymentInstructions;
 
   const [packageId, setPackageId] = useState("");
   const [token, setToken] = useState("");
   const [pin, setPin] = useState("");
   const [phone, setPhone] = useState(member.phone);
-  const [shot, setShot] = useState<string | null>(null);
+  const [shot, setShot] = useState<PreparedScreenshot | null>(null);
   const [shotName, setShotName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -31,6 +31,7 @@ export function DepositScreen() {
     if (!file) return;
     setError(null);
     try {
+      if (shot) URL.revokeObjectURL(shot.previewUrl);
       setShot(await prepareScreenshot(file));
       setShotName(file.name);
     } catch (err) {
@@ -43,8 +44,12 @@ export function DepositScreen() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!shot) {
+      setError("Attach a screenshot of your payment.");
+      return;
+    }
     setPending(true);
-    const result = await submitDeposit({ packageId, tokenNumber: token, pin, phone, screenshot: shot });
+    const result = await api.submitDeposit({ packageId, tokenNumber: token, pin, phone, screenshot: shot.file });
     setPending(false);
     if (!result.ok) {
       setError(result.error);
@@ -54,8 +59,10 @@ export function DepositScreen() {
     setPackageId("");
     setToken("");
     setPin("");
+    URL.revokeObjectURL(shot.previewUrl);
     setShot(null);
     setShotName("");
+    await refresh();
   }
 
   if (done) {
@@ -184,12 +191,13 @@ export function DepositScreen() {
             </label>
             {shot ? (
               <div className="relative mt-3 overflow-hidden rounded-2xl border border-border bg-background p-2">
-                {/* A data URL preview: next/image cannot optimise it. */}
+                {/* A blob URL preview: next/image cannot optimise it. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={shot} alt="Preview of your payment screenshot" className="mx-auto max-h-72 w-auto rounded-xl object-contain" />
+                <img src={shot.previewUrl} alt="Preview of your payment screenshot" className="mx-auto max-h-72 w-auto rounded-xl object-contain" />
                 <button
                   type="button"
                   onClick={() => {
+                    URL.revokeObjectURL(shot.previewUrl);
                     setShot(null);
                     setShotName("");
                   }}

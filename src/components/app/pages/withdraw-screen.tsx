@@ -5,15 +5,15 @@ import { CheckCircle2, Lock, Phone, Wallet } from "lucide-react";
 import { btnGhost, btnHighlight, Eyebrow, Field, FormMessage, HeroCard, inputClass, Panel, withIcon } from "@/components/app/ui";
 import { useUser } from "@/components/app/user-shell";
 import { cn } from "@/lib/utils";
+import { api } from "@/lib/api/client";
 import { formatMoney } from "@/lib/wallet/format";
-import { submitWithdrawal } from "@/lib/wallet/store";
 import type { WalletRequest } from "@/lib/wallet/types";
 import { parseCedis } from "@/lib/wallet/validate";
 
 const NETWORKS = ["MTN Mobile Money", "Telecel Cash", "AirtelTigo Money"];
 
 export function WithdrawScreen() {
-  const { member } = useUser();
+  const { member, refresh } = useUser();
   const [amount, setAmount] = useState("");
   const [network, setNetwork] = useState(NETWORKS[0]);
   const [phone, setPhone] = useState(member.phone);
@@ -31,7 +31,7 @@ export function WithdrawScreen() {
       return;
     }
     setPending(true);
-    const result = await submitWithdrawal({ amount: pesewas, phone, network, pin });
+    const result = await api.submitWithdrawal({ amount: pesewas, phone, network, pin });
     setPending(false);
     if (!result.ok) {
       setError(result.error);
@@ -40,6 +40,7 @@ export function WithdrawScreen() {
     setDone(result.value);
     setAmount("");
     setPin("");
+    await refresh();
   }
 
   if (done) {

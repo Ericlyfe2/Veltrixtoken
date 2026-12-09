@@ -1,99 +1,100 @@
 "use client";
-import { useEffect, useState } from "react";
-import { Check, ImageIcon, KeyRound, LogOut, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Check, ImageIcon, LogOut, Trash2, X } from "lucide-react";
 import { BrandLogo } from "@/components/app/brand";
-import { btnGhost, btnHighlight, btnPrimary, Eyebrow, Field, FormMessage, inputClass, Panel, StatusBadge, withIcon } from "@/components/app/ui";
+import { btnGhost, btnPrimary, Eyebrow, Field, FormMessage, inputClass, Panel, StatusBadge } from "@/components/app/ui";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { cn } from "@/lib/utils";
 import { formatDateTime, formatMoney } from "@/lib/wallet/format";
-import {
-  addPackage,
-  adminSetup,
-  adminSignIn,
-  adminSignOut,
-  decideRequest,
-  removePackage,
-  saveSettings,
-  setPackageActive,
-  useAdminSession,
-  useDb,
-} from "@/lib/wallet/store";
-import type { Db, RequestStatus, WalletRequest } from "@/lib/wallet/types";
+import { adminApi } from "@/lib/api/client";
+import { authClient } from "@/lib/auth/client";
+import type { AdminData, RequestStatus, WalletRequest } from "@/lib/wallet/types";
 
 export function AdminScreen() {
-  const db = useDb();
-  const session = useAdminSession();
+  const router = useRouter();
+  const [data, setData] = useState<AdminData | null>(null);
+  const [state, setState] = useState<"loading" | "ready" | "signedout" | "notfound" | "error">("loading");
+  const [error, setError] = useState<string | null>(null);
 
-  if (!db || session === null) {
+  const load = useCallback(async () => {
+    const result = await adminApi.overview();
+    if (result.ok) {
+      setData(result.value);
+      setState("ready");
+      return;
+    }
+    if (result.status === 401 || result.status === 409) {
+      setState("signedout");
+      return;
+    }
+    if (result.status === 404) {
+      setState("notfound");
+      return;
+    }
+    setError(result.error);
+    setState("error");
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    adminApi.overview().then((result) => {
+      if (!alive) return;
+      if (result.ok) {
+        setData(result.value);
+        setState("ready");
+      } else if (result.status === 401 || result.status === 409) {
+        setState("signedout");
+      } else if (result.status === 404) {
+        setState("notfound");
+      } else {
+        setError(result.error);
+        setState("error");
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (state === "signedout") router.replace("/auth/login");
+  }, [state, router]);
+
+  if (state === "loading" || state === "signedout") {
     return (
       <div className="grid min-h-screen place-items-center bg-background text-sm text-text-muted" role="status">
-        Loading…
+        {state === "signedout" ? "Taking you to sign in…" : "Loading…"}
       </div>
     );
   }
-  if (!db.settings.admin) return <Gate mode="setup" />;
-  if (!session) return <Gate mode="signin" />;
-  return <Dashboard db={db} />;
-}
 
-/* ---------- passcode gate ---------- */
-
-function Gate({ mode }: { mode: "setup" | "signin" }) {
-  const [code, setCode] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-  const setup = mode === "setup";
-
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    if (setup && code !== confirm) {
-      setError("The two passcodes do not match.");
-      return;
-    }
-    setPending(true);
-    const result = setup ? await adminSetup(code) : await adminSignIn(code);
-    setPending(false);
-    if (!result.ok) setError(result.error);
-  }
-
-  return (
-    <div className="relative min-h-screen bg-background">
-      <div className="mx-auto flex min-h-screen w-full max-w-md flex-col px-4 py-6">
-        <div className="flex items-center justify-between">
-          <BrandLogo subtitle="Administration" />
-          <ThemeToggle />
-        </div>
-        <div className="my-auto py-10">
-          <Eyebrow>Admin panel</Eyebrow>
-          <h1 className="mt-4 font-display text-4xl font-extrabold tracking-tight text-text">{setup ? "Set the admin passcode." : "Admin sign in."}</h1>
-          <p className="mt-3 text-sm leading-6 text-text-muted">
-            {setup
-              ? "Nobody has set an admin passcode in this browser yet, so you choose it now. Keep it private."
-              : "Enter the admin passcode to review deposits and withdrawals."}
-          </p>
-          <form onSubmit={onSubmit} noValidate className="mt-8 space-y-5 rounded-3xl border border-border bg-surface p-5 sm:p-6">
-            <Field label="Admin passcode" icon={KeyRound} htmlFor="code" hint={setup ? "At least 8 characters." : undefined}>
-              <input id="code" type="password" autoComplete={setup ? "new-password" : "current-password"} value={code} onChange={(e) => setCode(e.target.value)} className={cn(inputClass, withIcon)} />
-            </Field>
-            {setup ? (
-              <Field label="Repeat the passcode" icon={KeyRound} htmlFor="confirm">
-                <input id="confirm" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={cn(inputClass, withIcon)} />
-              </Field>
-            ) : null}
-            {error ? <FormMessage tone="error">{error}</FormMessage> : null}
-            <button type="submit" disabled={pending} className={btnHighlight}>
-              {pending ? "Please wait…" : setup ? "Save passcode" : "Sign in"}
-            </button>
-          </form>
-          <p className="mt-5 text-xs leading-5 text-text-muted">
-            Demo build: this passcode only protects this browser&apos;s saved data. It is not server security, so a real launch needs a proper admin login on a server.
-          </p>
+  if (state === "notfound") {
+    return (
+      <div className="grid min-h-screen place-items-center bg-background px-6 text-center">
+        <div>
+          <p className="font-display text-3xl font-extrabold text-text">Not found</p>
+          <p className="mt-3 text-sm text-text-muted">This page does not exist.</p>
         </div>
       </div>
-    </div>
-  );
+    );
+  }
+
+  if (state === "error" || !data) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-background px-6 text-center" role="alert">
+        <div>
+          <p className="font-display text-2xl font-extrabold text-text">The admin panel could not load.</p>
+          <p className="mt-3 text-sm text-text-muted">{error}</p>
+          <button type="button" onClick={() => void load()} className={cn(btnPrimary, "mt-5")}>
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return <Dashboard data={data} refresh={load} />;
 }
 
 /* ---------- dashboard ---------- */
@@ -106,11 +107,21 @@ const TABS: { value: Tab; label: string }[] = [
   { value: "tickets", label: "Tickets" },
 ];
 
-function Dashboard({ db }: { db: Db }) {
+function Dashboard({ data, refresh }: { data: AdminData; refresh: () => Promise<void> }) {
+  const router = useRouter();
   const [tab, setTab] = useState<Tab>("requests");
-  const pendingDeposits = db.requests.filter((r) => r.type === "deposit" && r.status === "pending").length;
-  const pendingWithdrawals = db.requests.filter((r) => r.type === "withdrawal" && r.status === "pending").length;
-  const held = db.members.reduce((sum, m) => sum + m.balance, 0);
+  const pendingDeposits = data.requests.filter((r) => r.type === "deposit" && r.status === "pending").length;
+  const pendingWithdrawals = data.requests.filter((r) => r.type === "withdrawal" && r.status === "pending").length;
+  const held = data.members.reduce((sum, m) => sum + m.balance, 0);
+
+  async function signOutNow() {
+    try {
+      await authClient.signOut();
+    } catch {
+      /* the redirect still leaves the screen */
+    }
+    router.replace("/");
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -119,19 +130,18 @@ function Dashboard({ db }: { db: Db }) {
           <BrandLogo subtitle="Administration" />
           <div className="flex items-center gap-2">
             <ThemeToggle />
-            <button type="button" onClick={adminSignOut} aria-label="Sign out of admin" className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-surface text-text-muted transition hover:border-primary/40 hover:text-primary">
+            <button type="button" onClick={signOutNow} aria-label="Sign out" className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-surface text-text-muted transition hover:border-primary/40 hover:text-primary">
               <LogOut size={18} aria-hidden="true" />
             </button>
           </div>
         </div>
-        <p className="border-t border-border/50 bg-surface-muted px-4 py-1.5 text-center text-[0.68rem] text-text-muted">Demo build: you only see data saved in this browser.</p>
       </header>
 
       <main className="mx-auto w-full max-w-4xl space-y-4 px-4 pb-16 pt-5">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Stat label="Pending deposits" value={String(pendingDeposits)} />
           <Stat label="Pending withdrawals" value={String(pendingWithdrawals)} />
-          <Stat label="Members" value={String(db.members.length)} />
+          <Stat label="Members" value={String(data.members.length)} />
           <Stat label="Member balances" value={formatMoney(held)} />
         </div>
 
@@ -149,10 +159,10 @@ function Dashboard({ db }: { db: Db }) {
           ))}
         </div>
 
-        {tab === "requests" ? <Requests db={db} /> : null}
-        {tab === "packages" ? <PackagesAndSettings db={db} /> : null}
-        {tab === "members" ? <Members db={db} /> : null}
-        {tab === "tickets" ? <Tickets db={db} /> : null}
+        {tab === "requests" ? <Requests data={data} refresh={refresh} /> : null}
+        {tab === "packages" ? <PackagesAndSettings data={data} refresh={refresh} /> : null}
+        {tab === "members" ? <Members data={data} /> : null}
+        {tab === "tickets" ? <Tickets data={data} /> : null}
       </main>
     </div>
   );
@@ -169,10 +179,10 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 /* ---------- requests ---------- */
 
-function Requests({ db }: { db: Db }) {
+function Requests({ data, refresh }: { data: AdminData; refresh: () => Promise<void> }) {
   const [status, setStatus] = useState<RequestStatus | "all">("pending");
   const [shot, setShot] = useState<string | null>(null);
-  const list = db.requests.filter((r) => status === "all" || r.status === status).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const list = data.requests.filter((r) => status === "all" || r.status === status).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   return (
     <>
@@ -197,7 +207,7 @@ function Requests({ db }: { db: Db }) {
       ) : (
         <ul className="space-y-4">
           {list.map((r) => (
-            <RequestCard key={r.id} db={db} request={r} onShot={setShot} />
+            <RequestCard key={r.id} data={data} request={r} onShot={setShot} refresh={refresh} />
           ))}
         </ul>
       )}
@@ -207,16 +217,38 @@ function Requests({ db }: { db: Db }) {
   );
 }
 
-function RequestCard({ db, request, onShot }: { db: Db; request: WalletRequest; onShot: (src: string) => void }) {
-  const member = db.members.find((m) => m.id === request.memberId);
+function RequestCard({ data, request, onShot, refresh }: { data: AdminData; request: WalletRequest; onShot: (src: string) => void; refresh: () => Promise<void> }) {
+  const member = data.members.find((m) => m.id === request.memberId);
   const [confirming, setConfirming] = useState<"approved" | "rejected" | null>(null);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const [shotPending, setShotPending] = useState(false);
   const deposit = request.type === "deposit";
 
-  function decide(decision: "approved" | "rejected") {
-    const result = decideRequest(request.id, decision, note);
-    if (!result.ok) setError(result.error);
+  async function decide(decision: "approved" | "rejected") {
+    setPending(true);
+    setError(null);
+    const result = await adminApi.decide(request.id, decision, note);
+    setPending(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setConfirming(null);
+    await refresh();
+  }
+
+  async function openScreenshot() {
+    setShotPending(true);
+    setError(null);
+    const result = await adminApi.screenshotUrl(request.id);
+    setShotPending(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    onShot(result.value.url);
   }
 
   return (
@@ -242,12 +274,18 @@ function RequestCard({ db, request, onShot }: { db: Db; request: WalletRequest; 
         {request.note ? <Info label="Note" value={request.note} /> : null}
       </dl>
 
-      {deposit && request.screenshot ? (
-        <button type="button" onClick={() => onShot(request.screenshot!)} className="group mt-4 flex items-center gap-3 rounded-2xl border border-border bg-background p-2 pr-4 text-left transition hover:border-primary/50">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={request.screenshot} alt="" className="h-16 w-16 rounded-xl object-cover" />
+      {deposit && request.hasScreenshot ? (
+        <button
+          type="button"
+          onClick={openScreenshot}
+          disabled={shotPending}
+          className="group mt-4 flex w-full items-center gap-3 rounded-2xl border border-border bg-background p-2 pr-4 text-left transition hover:border-primary/50 disabled:opacity-60 sm:w-auto"
+        >
+          <span className="grid h-16 w-16 place-items-center rounded-xl bg-surface-muted text-text-muted">
+            <ImageIcon size={20} aria-hidden="true" />
+          </span>
           <span className="flex items-center gap-2 text-sm font-semibold text-text">
-            <ImageIcon size={16} aria-hidden="true" /> View payment screenshot
+            <ImageIcon size={16} aria-hidden="true" /> {shotPending ? "Opening screenshot…" : "View payment screenshot"}
           </span>
         </button>
       ) : null}
@@ -272,8 +310,8 @@ function RequestCard({ db, request, onShot }: { db: Db; request: WalletRequest; 
               ) : null}
               {error ? <FormMessage tone="error">{error}</FormMessage> : null}
               <div className="grid grid-cols-2 gap-3">
-                <button type="button" onClick={() => decide(confirming)} className={confirming === "approved" ? btnPrimary : cn(btnPrimary, "bg-red-600 hover:bg-red-700")}>
-                  Confirm {confirming === "approved" ? "approval" : "rejection"}
+                <button type="button" disabled={pending} onClick={() => decide(confirming)} className={confirming === "approved" ? btnPrimary : cn(btnPrimary, "bg-red-600 hover:bg-red-700")}>
+                  {pending ? "Saving…" : `Confirm ${confirming === "approved" ? "approval" : "rejection"}`}
                 </button>
                 <button type="button" onClick={() => setConfirming(null)} className={btnGhost}>
                   Cancel
@@ -281,14 +319,17 @@ function RequestCard({ db, request, onShot }: { db: Db; request: WalletRequest; 
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3">
-              <button type="button" onClick={() => setConfirming("approved")} className={btnPrimary}>
-                <Check size={18} aria-hidden="true" /> Approve
-              </button>
-              <button type="button" onClick={() => setConfirming("rejected")} className={btnGhost}>
-                <X size={18} aria-hidden="true" /> Reject
-              </button>
-            </div>
+            <>
+              {error ? <FormMessage tone="error">{error}</FormMessage> : null}
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <button type="button" onClick={() => setConfirming("approved")} className={btnPrimary}>
+                  <Check size={18} aria-hidden="true" /> Approve
+                </button>
+                <button type="button" onClick={() => setConfirming("rejected")} className={btnGhost}>
+                  <X size={18} aria-hidden="true" /> Reject
+                </button>
+              </div>
+            </>
           )}
         </div>
       ) : null}
@@ -329,29 +370,48 @@ function Lightbox({ src, onClose }: { src: string; onClose: () => void }) {
 
 /* ---------- packages and settings ---------- */
 
-function PackagesAndSettings({ db }: { db: Db }) {
+function PackagesAndSettings({ data, refresh }: { data: AdminData; refresh: () => Promise<void> }) {
   const [cedis, setCedis] = useState("");
   const [pkgError, setPkgError] = useState<string | null>(null);
-  const [instructions, setInstructions] = useState(db.settings.paymentInstructions);
-  const [whatsapp, setWhatsapp] = useState(db.settings.whatsappNumber);
+  const [instructions, setInstructions] = useState(data.settings.paymentInstructions);
+  const [whatsapp, setWhatsapp] = useState(data.settings.whatsappNumber);
   const [settingsMsg, setSettingsMsg] = useState<{ tone: "error" | "success"; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  function onAdd(e: React.FormEvent) {
+  async function onAdd(e: React.FormEvent) {
     e.preventDefault();
     const n = Number(cedis);
-    const result = addPackage(n);
+    setBusy(true);
+    const result = await adminApi.addPackage(n);
+    setBusy(false);
     if (!result.ok) {
       setPkgError(result.error);
       return;
     }
     setPkgError(null);
     setCedis("");
+    await refresh();
   }
 
-  function onSave(e: React.FormEvent) {
+  async function onSave(e: React.FormEvent) {
     e.preventDefault();
-    const result = saveSettings({ paymentInstructions: instructions, whatsappNumber: whatsapp });
+    setBusy(true);
+    const result = await adminApi.saveSettings({ paymentInstructions: instructions, whatsappNumber: whatsapp });
+    setBusy(false);
     setSettingsMsg(result.ok ? { tone: "success", text: "Saved." } : { tone: "error", text: result.error });
+    if (result.ok) await refresh();
+  }
+
+  async function toggle(id: string, active: boolean) {
+    const result = await adminApi.setPackageActive(id, active);
+    if (!result.ok) setPkgError(result.error);
+    else await refresh();
+  }
+
+  async function remove(id: string) {
+    const result = await adminApi.removePackage(id);
+    if (!result.ok) setPkgError(result.error);
+    else await refresh();
   }
 
   return (
@@ -362,23 +422,23 @@ function PackagesAndSettings({ db }: { db: Db }) {
           Wallet credit always equals the amount paid (rate 1 to 1). The rate is fixed and cannot be changed here.
         </p>
         <ul className="mt-4 space-y-3">
-          {db.packages.map((p) => (
+          {data.packages.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-background p-4">
               <div>
                 <p className="font-display text-lg font-extrabold text-text">{formatMoney(p.amount)}</p>
                 <p className="text-xs text-text-muted">{p.active ? "Shown to members" : "Hidden from members"}</p>
               </div>
               <div className="flex items-center gap-2">
-                <button type="button" onClick={() => setPackageActive(p.id, !p.active)} className="rounded-xl border border-border px-3 py-2 text-sm font-semibold text-text-muted transition hover:border-primary/40 hover:text-text">
+                <button type="button" onClick={() => toggle(p.id, !p.active)} className="rounded-xl border border-border px-3 py-2 text-sm font-semibold text-text-muted transition hover:border-primary/40 hover:text-text">
                   {p.active ? "Hide" : "Show"}
                 </button>
-                <button type="button" onClick={() => removePackage(p.id)} aria-label={`Remove the ${formatMoney(p.amount)} package`} className="grid h-10 w-10 place-items-center rounded-xl border border-border text-text-muted transition hover:border-red-500/50 hover:text-red-500">
+                <button type="button" onClick={() => remove(p.id)} aria-label={`Remove the ${formatMoney(p.amount)} package`} className="grid h-10 w-10 place-items-center rounded-xl border border-border text-text-muted transition hover:border-red-500/50 hover:text-red-500">
                   <Trash2 size={16} aria-hidden="true" />
                 </button>
               </div>
             </li>
           ))}
-          {db.packages.length === 0 ? <li className="text-sm text-text-muted">No packages. Add one below.</li> : null}
+          {data.packages.length === 0 ? <li className="text-sm text-text-muted">No packages. Add one below.</li> : null}
         </ul>
         <form onSubmit={onAdd} noValidate className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="flex-1">
@@ -386,7 +446,7 @@ function PackagesAndSettings({ db }: { db: Db }) {
               <input id="new-package" inputMode="numeric" value={cedis} onChange={(e) => setCedis(e.target.value.replace(/\D/g, ""))} placeholder="e.g. 300" className={inputClass} />
             </Field>
           </div>
-          <button type="submit" className={cn(btnPrimary, "sm:w-auto")}>
+          <button type="submit" disabled={busy} className={cn(btnPrimary, "sm:w-auto")}>
             Add package
           </button>
         </form>
@@ -402,7 +462,7 @@ function PackagesAndSettings({ db }: { db: Db }) {
             <input id="whatsapp" inputMode="tel" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} className={inputClass} />
           </Field>
           {settingsMsg ? <FormMessage tone={settingsMsg.tone}>{settingsMsg.text}</FormMessage> : null}
-          <button type="submit" className={btnPrimary}>
+          <button type="submit" disabled={busy} className={btnPrimary}>
             Save details
           </button>
         </form>
@@ -413,14 +473,14 @@ function PackagesAndSettings({ db }: { db: Db }) {
 
 /* ---------- members and tickets ---------- */
 
-function Members({ db }: { db: Db }) {
+function Members({ data }: { data: AdminData }) {
   return (
     <Panel>
-      {db.members.length === 0 ? (
-        <p className="text-sm text-text-muted">No members have registered in this browser yet.</p>
+      {data.members.length === 0 ? (
+        <p className="text-sm text-text-muted">No members have registered yet.</p>
       ) : (
         <ul className="space-y-3">
-          {[...db.members].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((m) => (
+          {[...data.members].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((m) => (
             <li key={m.id} className="rounded-2xl border border-border bg-background p-4 text-sm">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <p className="break-all font-semibold text-text">{m.username}</p>
@@ -437,26 +497,23 @@ function Members({ db }: { db: Db }) {
   );
 }
 
-function Tickets({ db }: { db: Db }) {
-  const list = [...db.tickets].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+function Tickets({ data }: { data: AdminData }) {
+  const list = [...data.tickets].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return (
     <Panel>
       {list.length === 0 ? (
         <p className="text-sm text-text-muted">No support tickets.</p>
       ) : (
         <ul className="space-y-3">
-          {list.map((t) => {
-            const m = db.members.find((x) => x.id === t.memberId);
-            return (
-              <li key={t.id} className="rounded-2xl border border-border bg-background p-4 text-sm">
-                <p className="font-semibold text-text">{t.subject}</p>
-                <p className="mt-1 whitespace-pre-line text-text-muted">{t.message}</p>
-                <p className="mt-2 text-xs text-text-muted">
-                  {m ? `${m.username} · ${m.phone}` : "Deleted member"} · {formatDateTime(t.createdAt)}
-                </p>
-              </li>
-            );
-          })}
+          {list.map((t) => (
+            <li key={t.id} className="rounded-2xl border border-border bg-background p-4 text-sm">
+              <p className="font-semibold text-text">{t.subject}</p>
+              <p className="mt-1 whitespace-pre-line text-text-muted">{t.message}</p>
+              <p className="mt-2 text-xs text-text-muted">
+                {t.memberName ? `${t.memberName} · ${t.memberPhone ?? ""}` : "Deleted member"} · {formatDateTime(t.createdAt)}
+              </p>
+            </li>
+          ))}
         </ul>
       )}
     </Panel>

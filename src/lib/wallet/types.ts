@@ -2,9 +2,12 @@
 
 export type RequestType = "deposit" | "withdrawal";
 export type RequestStatus = "pending" | "approved" | "rejected";
+export type Role = "member" | "admin";
 
 export interface Member {
   id: string;
+  /** Sign-in address. One account per email. */
+  email: string;
   /** Display name chosen at sign-up (3 to 20 letters, digits, dots or underscores). */
   username: string;
   phone: string;
@@ -12,9 +15,7 @@ export interface Member {
   walletId: string;
   /** Available balance in pesewas. */
   balance: number;
-  salt: string;
-  passwordHash: string;
-  pinHash: string;
+  role: Role;
   createdAt: string;
   /** Updates decided after this time show as unread in the bell menu. */
   notifReadAt: string | null;
@@ -35,8 +36,8 @@ export interface WalletRequest {
   phone: string;
   tokenNumber?: string;
   network?: string;
-  /** Compressed JPEG data URL of the payment screenshot (deposits only). */
-  screenshot?: string;
+  /** True when a payment screenshot is stored. Admins load it through a signed URL. */
+  hasScreenshot?: boolean;
   createdAt: string;
   decidedAt?: string;
   note?: string;
@@ -52,6 +53,9 @@ export interface DepositPackage {
 export interface Ticket {
   id: string;
   memberId: string;
+  /** Set on the admin ticket list. */
+  memberName?: string;
+  memberPhone?: string;
   subject: string;
   message: string;
   createdAt: string;
@@ -62,17 +66,24 @@ export interface Settings {
   paymentInstructions: string;
   /** Digits only, with country code. Empty hides the WhatsApp button. */
   whatsappNumber: string;
-  admin: { salt: string; hash: string } | null;
 }
 
-export interface Db {
-  version: 1;
+/** Everything the member screens need, from GET /api/me. */
+export interface AppData {
+  member: Member;
+  packages: DepositPackage[];
+  settings: Settings;
+  requests: WalletRequest[];
+  tickets: Ticket[];
+}
+
+/** Everything the admin dashboard needs, from GET /api/admin/overview. */
+export interface AdminData {
   members: Member[];
   requests: WalletRequest[];
   packages: DepositPackage[];
   tickets: Ticket[];
   settings: Settings;
-  sessionMemberId: string | null;
 }
 
-export type Result<T = void> = { ok: true; value: T } | { ok: false; error: string };
+export type Result<T = void> = { ok: true; value: T } | { ok: false; error: string; status?: number };

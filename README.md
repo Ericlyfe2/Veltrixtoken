@@ -4,10 +4,22 @@ Mobile-first token wallet demo built with Next.js App Router, TypeScript, and Ta
 
 Members register, choose a deposit package, submit payment proof (token number, secret code, phone and screenshot), request withdrawals, follow their activity and contact support. An administrator reviews requests at `/admin`. **Wallet credit always equals the amount paid (1 to 1).**
 
-## Demo mode
-There is no server database yet. Accounts, balances, requests and screenshots are saved in the browser (`localStorage`, see `src/lib/wallet/store.ts`), so members and the admin only see each other's data in the same browser, and the admin passcode is not real server security. No real money is collected or moved. A real launch needs a server database, real authentication and file storage; `store.ts` is the one file that would change.
+## Backend on Neon
+Accounts, balances, requests, tickets and settings live in a Postgres database on Neon. Sign-in is email and password through Neon Auth (Managed Better Auth), and payment screenshots are stored in a private Neon Object Storage bucket and read through short-lived signed URLs. Nothing about a wallet is kept in the browser.
 
-First-time setup in a browser: open `/admin`, choose the admin passcode, then add the payment instructions and (optionally) the WhatsApp number under "Packages & settings".
+- `neon.ts` declares the services for every branch (Auth on, bucket `deposit-screenshots` private). Apply it with `neon deploy`.
+- `db/migrations/0001_init.sql` is the schema: tables, the 1-to-1 credit constraint, and the SQL functions that move balances. Apply it with `node scripts/db-migrate.mjs`.
+- `scripts/e2e.mjs` checks the whole flow against a running server (sign-up, deposit, screenshot, approve, withdrawal, refund). Run `npm start` in one terminal, then `node scripts/e2e.mjs`.
+
+Admin access is a database role, not a passcode. Promote an account with:
+
+```sql
+update members set role = 'admin' where email = 'owner@example.com';
+```
+
+Then sign in and open `/admin`. Members get a 404 there.
+
+First-time setup: sign in as the admin, then add the payment instructions and (optionally) the WhatsApp number under "Packages & settings". No real money is collected or moved.
 
 ## Screens
 - `/` landing page, `/auth/register`, `/auth/login`
@@ -46,7 +58,7 @@ First-time setup in a browser: open `/admin`, choose the admin passcode, then ad
 - `npm start` - run production server
 
 ## Environment variables
-See `.env.example`. The site builds and runs without any secrets, but the contact form can only deliver messages once email is set up. Real auth/database integrations should be added before production use.
+See `.env.example`. The wallet needs `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET` and the `AWS_*` storage variables; `neon deploy` and `neon env pull` write them into `.env.local`. The contact form needs the Resend variables.
 
 ## Contact form email
 Messages from `/contact` are sent through [Resend](https://resend.com).
@@ -71,4 +83,4 @@ If the variables are missing or Resend rejects the message, the form says it was
 
 ## Notes
 - Reference site (`https://blexx.site/index.php`) was used for layout/UX inspiration only; branding/assets/content are original.
-- Accounts, requests and balances are browser-only demo data. Connect real auth, a database and file storage for production.
+- Accounts, requests and balances are real server data now. Still missing before real money: payment verification, terms and privacy pages, and the legal checks in `plan-neon.md` section 8.

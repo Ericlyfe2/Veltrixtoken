@@ -6,12 +6,11 @@ import { Eyebrow, HeroCard, IconBadge, Panel } from "@/components/app/ui";
 import { RequestRow } from "@/components/app/request-row";
 import { useUser } from "@/components/app/user-shell";
 import { formatMoney } from "@/lib/wallet/format";
-import { memberRequests } from "@/lib/wallet/store";
 
 export function HomeScreen() {
-  const { db, member } = useUser();
+  const { data, member } = useUser();
   const [copied, setCopied] = useState(false);
-  const requests = memberRequests(db, member.id);
+  const requests = data.requests;
   const pending = requests.filter((r) => r.status === "pending").length;
 
   async function copyId() {

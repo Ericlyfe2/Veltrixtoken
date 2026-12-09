@@ -4,8 +4,8 @@ import { ChevronDown, MessageCircle } from "lucide-react";
 import { btnHighlight, Eyebrow, Field, FormMessage, HeroCard, inputClass, Panel } from "@/components/app/ui";
 import { useUser } from "@/components/app/user-shell";
 import { cn } from "@/lib/utils";
+import { api } from "@/lib/api/client";
 import { formatDateTime } from "@/lib/wallet/format";
-import { submitTicket } from "@/lib/wallet/store";
 
 const FAQS = [
   { q: "When is my wallet credit added?", a: "After an administrator checks your payment and approves the deposit. Until then the request shows as Pending in Activity." },
@@ -17,19 +17,19 @@ const FAQS = [
 ];
 
 export function SupportScreen() {
-  const { db, member } = useUser();
+  const { data, refresh } = useUser();
   const [open, setOpen] = useState<number | null>(0);
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
-  const whatsapp = db.settings.whatsappNumber;
-  const tickets = db.tickets.filter((t) => t.memberId === member.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const whatsapp = data.settings.whatsappNumber;
+  const tickets = data.tickets;
 
-  function onSubmit(e: React.FormEvent) {
+  async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSent(false);
-    const result = submitTicket({ subject, message });
+    const result = await api.submitTicket({ subject, message });
     if (!result.ok) {
       setError(result.error);
       return;
@@ -38,6 +38,7 @@ export function SupportScreen() {
     setSent(true);
     setSubject("");
     setMessage("");
+    await refresh();
   }
 
   return (

@@ -2,12 +2,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowRight, Eye, EyeOff, KeyRound, Lock, Phone, ShieldCheck, Sparkles, User } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, KeyRound, Lock, Mail, Phone, ShieldCheck, Sparkles, User } from "lucide-react";
+import { isAuthError } from "@neon/auth/next";
 import { BrandLogo } from "@/components/app/brand";
 import { btnHighlight, btnPrimary, Eyebrow, Field, FormMessage, inputClass, withIcon } from "@/components/app/ui";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
-import { currentMember, registerMember, signIn, useDb } from "@/lib/wallet/store";
+import { api } from "@/lib/api/client";
+import { authClient } from "@/lib/auth/client";
 import { cn } from "@/lib/utils";
+import { normalizePhone, validatePassword, validatePin, validateUsername } from "@/lib/wallet/validate";
 
 type Mode = "signin" | "register";
 
@@ -30,37 +33,91 @@ function PasswordInput({ id, name, placeholder, autoComplete }: { id: string; na
   );
 }
 
+function authMessage(error: unknown): string {
+  if (isAuthError(error)) {
+    if (error.code === "invalid_credentials") return "Wrong email or password.";
+    if (error.code === "user_already_exists") return "An account with this email already exists. Sign in instead.";
+  }
+  if (error instanceof Error && error.message) return error.message;
+  return "That did not work. Try again.";
+}
+
 export function AuthPortal({ mode }: { mode: Mode }) {
   const router = useRouter();
-  const db = useDb();
-  const signedIn = currentMember(db) !== null;
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [checking, setChecking] = useState(true);
   const register = mode === "register";
 
+  // A session that is already signed in goes straight to the wallet.
   useEffect(() => {
-    if (signedIn) router.replace("/user/home");
-  }, [signedIn, router]);
+    let alive = true;
+    void api.me().then((result) => {
+      if (!alive) return;
+      if (result.ok) router.replace("/user/home");
+      else setChecking(false);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [router]);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
-    const get = (name: string) => String(form.get(name) ?? "");
+    const get = (name: string) => String(form.get(name) ?? "").trim();
     setError(null);
-    if (register && get("password") !== get("confirm")) {
-      setError("The two passwords do not match.");
+
+    const email = get("email").toLowerCase();
+    const password = String(form.get("password") ?? "");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      setError("Enter a valid email address, like you@example.com.");
       return;
     }
+
+    if (register) {
+      const usernameError = validateUsername(get("username"));
+      if (usernameError) return setError(usernameError);
+      if (!normalizePhone(get("phone"))) return setError("Enter a valid 10-digit phone number, like 0241234567.");
+      const passwordError = validatePassword(password);
+      if (passwordError) return setError(passwordError);
+      if (password !== String(form.get("confirm") ?? "")) return setError("The two passwords do not match.");
+      const pinError = validatePin(get("pin"));
+      if (pinError) return setError(pinError);
+    }
+
     setPending(true);
-    const result = register
-      ? await registerMember({ username: get("username"), phone: get("phone"), password: get("password"), pin: get("pin") })
-      : await signIn(get("phone"), get("password"));
-    setPending(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
+    try {
+      if (register) {
+        await authClient.signUp.email({ email, password, name: get("username") });
+        const profile = await api.createProfile({ username: get("username"), phone: get("phone"), pin: get("pin") });
+        if (!profile.ok) {
+          await authClient.signOut().catch(() => undefined);
+          setError(profile.error);
+          return;
+        }
+      } else {
+        await authClient.signIn.email({ email, password });
+        const me = await api.me();
+        if (!me.ok) {
+          setError(me.status === 409 ? "This account has no wallet. Contact support." : me.error);
+          return;
+        }
+      }
+      router.replace("/user/home");
+    } catch (err) {
+      setError(authMessage(err));
+    } finally {
+      setPending(false);
     }
-    router.replace("/user/home");
+  }
+
+  if (checking) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-background text-sm text-text-muted" role="status">
+        Loading…
+      </div>
+    );
   }
 
   return (
@@ -81,7 +138,7 @@ export function AuthPortal({ mode }: { mode: Mode }) {
           <p className="mt-3 text-sm leading-6 text-text-muted">
             {register
               ? "Your wallet and its unique wallet ID are created automatically after successful registration."
-              : "Enter the details connected to your Veltrixtoken account."}
+              : "Sign in with the email address and password you used to register."}
           </p>
 
           <form onSubmit={onSubmit} noValidate className="mt-7 space-y-5">
@@ -91,9 +148,15 @@ export function AuthPortal({ mode }: { mode: Mode }) {
               </Field>
             ) : null}
 
-            <Field label="Phone number" icon={Phone} htmlFor="phone">
-              <input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" required placeholder="0XX XXX XXXX" className={cn(inputClass, withIcon)} />
+            <Field label="Email address" icon={Mail} htmlFor="email">
+              <input id="email" name="email" type="email" inputMode="email" autoComplete="email" required placeholder="you@example.com" className={cn(inputClass, withIcon)} />
             </Field>
+
+            {register ? (
+              <Field label="Phone number" icon={Phone} htmlFor="phone" hint="Used for payouts. You can pay from a different number.">
+                <input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" required placeholder="0XX XXX XXXX" className={cn(inputClass, withIcon)} />
+              </Field>
+            ) : null}
 
             <Field label="Password" icon={Lock} htmlFor="password">
               <PasswordInput id="password" name="password" autoComplete={register ? "new-password" : "current-password"} placeholder={register ? "Minimum 8 characters" : "Enter your password"} />
@@ -144,7 +207,6 @@ export function AuthPortal({ mode }: { mode: Mode }) {
               {register ? "Sign in" : "Create your account"}
             </Link>
           </p>
-          <p className="mt-4 text-center text-xs text-text-muted">Demo build · your account is saved in this browser only</p>
         </div>
       </div>
     </div>

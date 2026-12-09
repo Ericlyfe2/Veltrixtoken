@@ -1,22 +1,25 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Bell, Home, LogOut, MessageCircle } from "lucide-react";
 import { BrandLogo, LogoMark } from "@/components/app/brand";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { authClient } from "@/lib/auth/client";
+import { api } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 import { formatDateTime, formatMoney } from "@/lib/wallet/format";
-import { currentMember, markNotificationsRead, memberRequests, signOut, useDb } from "@/lib/wallet/store";
-import type { Db, Member } from "@/lib/wallet/types";
+import type { AppData, Member, WalletRequest } from "@/lib/wallet/types";
 
 interface UserContextValue {
-  db: Db;
+  data: AppData;
   member: Member;
+  /** Reloads the member data from the server. */
+  refresh: () => Promise<void>;
 }
 const UserContext = createContext<UserContextValue | null>(null);
 
-/** The signed-in member and the store. Only usable inside the member screens. */
+/** The signed-in member and their data. Only usable inside the member screens. */
 export function useUser(): UserContextValue {
   const ctx = useContext(UserContext);
   if (!ctx) throw new Error("useUser must be used inside UserShell");
@@ -34,28 +37,68 @@ const tabs = [
 export function UserShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const db = useDb();
-  const member = currentMember(db);
+  const [data, setData] = useState<AppData | null>(null);
+  const [state, setState] = useState<"loading" | "ready" | "signedout">("loading");
+
+  const load = useCallback(async () => {
+    const result = await api.me();
+    if (result.ok) {
+      setData(result.value);
+      setState("ready");
+      return;
+    }
+    if (result.status === 401 || result.status === 409) {
+      setState("signedout");
+      return;
+    }
+    setState("signedout");
+  }, []);
 
   useEffect(() => {
-    if (db && !member) router.replace("/auth/login");
-  }, [db, member, router]);
+    let alive = true;
+    api.me().then((result) => {
+      if (!alive) return;
+      if (result.ok) {
+        setData(result.value);
+        setState("ready");
+      } else {
+        setState("signedout");
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, [pathname]);
 
-  if (!db || !member) {
+  useEffect(() => {
+    if (state === "signedout") router.replace("/auth/login");
+  }, [state, router]);
+
+  if (state !== "ready" || !data) {
     return (
       <div className="grid min-h-screen place-items-center bg-background" role="status" aria-live="polite">
         <div className="flex flex-col items-center gap-4 text-sm text-text-muted">
           <LogoMark size={56} className="animate-pulse" />
-          Loading your wallet…
+          {state === "signedout" ? "Taking you to sign in…" : "Loading your wallet…"}
         </div>
       </div>
     );
   }
 
-  const whatsapp = db.settings.whatsappNumber;
+  const { member } = data;
+  const whatsapp = data.settings.whatsappNumber;
+
+  async function signOutNow() {
+    try {
+      await authClient.signOut();
+    } catch {
+      /* the local redirect below still clears the screen */
+    }
+    router.replace("/");
+  }
 
   return (
-    <UserContext.Provider value={{ db, member }}>
+    <UserContext.Provider value={{ data, member, refresh: load }}>
       <div className="relative min-h-screen bg-background">
         <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-0 h-80 w-80 -translate-x-1/2 rounded-full bg-primary/15 blur-[100px]" />
         <header className="sticky top-0 z-30 border-b border-border/60 bg-background/85 backdrop-blur-xl">
@@ -63,21 +106,17 @@ export function UserShell({ children }: { children: React.ReactNode }) {
             <BrandLogo href="/user/home" />
             <div className="flex items-center gap-2">
               <ThemeToggle />
-              <NotificationBell db={db} member={member} />
+              <NotificationBell data={data} member={member} refresh={load} />
               <button
                 type="button"
                 aria-label="Sign out"
-                onClick={() => {
-                  signOut();
-                  router.replace("/");
-                }}
+                onClick={signOutNow}
                 className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-surface text-text-muted transition hover:border-primary/40 hover:text-primary"
               >
                 <LogOut size={18} aria-hidden="true" />
               </button>
             </div>
           </div>
-          <p className="border-t border-border/50 bg-surface-muted px-4 py-1.5 text-center text-[0.68rem] text-text-muted">Demo build: data is saved in this browser only. No real money moves.</p>
         </header>
 
         <main className="relative mx-auto w-full max-w-2xl space-y-4 px-4 pb-36 pt-5">{children}</main>
@@ -121,12 +160,12 @@ export function UserShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-function NotificationBell({ db, member }: { db: Db; member: Member }) {
+function NotificationBell({ data, member, refresh }: { data: AppData; member: Member; refresh: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [newIds, setNewIds] = useState<string[]>([]);
   const box = useRef<HTMLDivElement>(null);
 
-  const updates = memberRequests(db, member.id)
+  const updates: WalletRequest[] = data.requests
     .filter((r) => r.decidedAt)
     .sort((a, b) => (b.decidedAt ?? "").localeCompare(a.decidedAt ?? ""))
     .slice(0, 6);
@@ -151,7 +190,11 @@ function NotificationBell({ db, member }: { db: Db; member: Member }) {
   function toggle() {
     if (!open) {
       setNewIds(unread.map((r) => r.id));
-      if (unread.length) markNotificationsRead();
+      if (unread.length) {
+        void api.markNotificationsRead().then((result) => {
+          if (result.ok) void refresh();
+        });
+      }
     }
     setOpen(!open);
   }

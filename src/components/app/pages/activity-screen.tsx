@@ -4,7 +4,6 @@ import { HeroCard, Panel } from "@/components/app/ui";
 import { RequestRow } from "@/components/app/request-row";
 import { useUser } from "@/components/app/user-shell";
 import { cn } from "@/lib/utils";
-import { memberRequests } from "@/lib/wallet/store";
 
 type TypeFilter = "all" | "deposit" | "withdrawal";
 type StatusFilter = "all" | "pending" | "approved" | "rejected";
@@ -43,10 +42,10 @@ function Chips<T extends string>({ label, options, value, onChange }: { label: s
 }
 
 export function ActivityScreen() {
-  const { db, member } = useUser();
+  const { data } = useUser();
   const [type, setType] = useState<TypeFilter>("all");
   const [status, setStatus] = useState<StatusFilter>("all");
-  const all = memberRequests(db, member.id);
+  const all = data.requests;
   const shown = all.filter((r) => (type === "all" || r.type === type) && (status === "all" || r.status === status));
 
   return (

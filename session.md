@@ -139,17 +139,20 @@ Loads the five fonts as CSS variables, sets site metadata (title template `%s | 
 - `ThemeProvider` reads `localStorage["vt-theme"]` and defaults to **dark** (it no longer follows the system setting), toggling the `dark` class on `<html>`. `ThemeToggle` is the shared button.
 - Global colour tokens are in `app/globals.css` (`:root` and `:root.dark`).
 
-### Demo store (`lib/wallet/`)
-- `store.ts` keeps one JSON document under `localStorage["vt-demo-db-v1"]` (members, requests, packages, tickets, settings, current session). `useDb()` (via `useSyncExternalStore`) re-renders on changes in this tab and, through the `storage` event, other tabs. Every change goes through `mutate()`, which edits a copy and saves it only if the change succeeds and the browser has space.
-- Money is whole **pesewas** (GH₵ 1.00 = 100). `CREDIT_RATE = 1` is a constant, not a setting.
-- Passwords, secret codes and the admin passcode are salted SHA-256 hashes (a weaker fallback hash where the browser has no `crypto.subtle`, such as plain HTTP on a LAN address). Real security would need a server.
-- Rules enforced: unique username (not case sensitive), phone number and wallet ID; passwords are at least 8 characters; token numbers are 12 letters or digits and cannot be reused unless the earlier deposit was rejected; the secret code must match for deposits and withdrawals; withdrawals cannot exceed the balance and are held on request; a request can be decided once.
-- Screenshots are shrunk to a JPEG of at most 1000 px (`image.ts`) so they fit in `localStorage` (about 5 MB in total, so only a limited number fit).
-- The admin session lives in `sessionStorage` (this tab only). The admin passcode is set by whoever first opens `/admin` in that browser.
-- WhatsApp number and payment instructions are admin settings stored in the same document (no environment variable). The WhatsApp button is hidden until a number is set.
+### Server data layer (Neon)
+The browser store (`lib/wallet/store.ts`, `localStorage["vt-demo-db-v1"]`) and the admin passcode are gone.
+- **Postgres** (`src/lib/server/db.ts`, `pg` driver, pooled `DATABASE_URL`): tables `members`, `packages`, `requests`, `tickets`, `settings`, `audit_log`, `rate_events`. Schema and seed: `db/migrations/0001_init.sql`, applied by `node scripts/db-migrate.mjs` (direct connection, tracked in `schema_migrations`).
+- **Sign-in is email + password** through Neon Auth (Managed Better Auth). `src/lib/server/auth.ts` creates the server instance, `src/app/api/auth/[...path]/route.ts` proxies every auth call, `src/lib/auth/client.ts` is the browser client. Sessions are an HttpOnly cookie. `proxy.ts` sends signed-out visits to `/auth/login`.
+- A `members` row is created once by `POST /api/profile` (username, phone, 4-digit secret code) after sign-up, keyed by `auth_user_id`.
+- **Money** is whole pesewas. The 1-to-1 rule is a database check: `credit_is_amount` (`type <> 'deposit' or credit = amount`).
+- **Balance changes only through SQL functions**: `approve_request`, `reject_request`, `create_withdrawal` (takes a `for update` row lock, so a second approval cannot pay twice).
+- The **4-digit secret code** is a confirmation factor, not a login factor. It is hashed with scrypt on the server (`src/lib/server/pin.ts`), checked on deposit and withdrawal, and 5 wrong tries in 15 minutes are refused (counted in `rate_events`).
+- **Admin** is `members.role = 'admin'`, set by SQL. Non-admins get 404 on `/api/admin/*` and the admin screen shows "Not found".
+- **Screenshots** are shrunk in the browser to a JPEG of at most 1600 px, uploaded to the private Object Storage bucket `deposit-screenshots`, and read by admins through a 60-second signed URL. Only the object key is in the database.
+- WhatsApp number and payment instructions are the `settings` row, changed in the admin panel.
 
 ### Member screens
-`app/user/layout.tsx` renders `UserShell`: shows a loading state until the store loads, sends signed-out visitors to `/auth/login`, and provides `useUser()` to the screens. It has the top bar (logo, theme, bell with recent decisions and an unread dot, sign out), a demo-data banner, the five-tab bottom navigation (`aria-current`) and the WhatsApp button.
+`app/user/layout.tsx` renders `UserShell`: loads `GET /api/me`, sends signed-out visitors to `/auth/login`, and provides `useUser()` (`data`, `member`, `refresh`) to the screens. It has the top bar (logo, theme, bell with recent decisions and an unread dot, sign out), the five-tab bottom navigation (`aria-current`) and the WhatsApp button. The demo banner was removed.
 
 ### Contact form and API
 1. `components/forms/contact-form.tsx` validates with `contactSchema` (name 2–80, valid email, subject 3–120, message 10–2000).
@@ -171,19 +174,25 @@ Setup steps are in the README. Without a domain verified in Resend, the default 
 
 ## 6. Environment variables
 
-`.env.example` lists the variables. The contact form reads `RESEND_API_KEY` and `CONTACT_TO_EMAIL` (both required for delivery) and `CONTACT_FROM_EMAIL` (optional sender), all server only. `NEXT_PUBLIC_SITE_URL`, `DATABASE_URL` and `AUTH_SECRET` are **not read by any code**; the site URL is hard-coded in `app/layout.tsx`, `app/robots.ts`, `app/sitemap.ts` and `lib/site.ts`.
+`.env.example` lists the variables. `neon deploy` and `neon env pull` write `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL` and the four `AWS_*` storage variables into `.env.local` (never committed). `NEON_AUTH_COOKIE_SECRET` is made by hand (32+ characters) and is required for sign-in. `SCREENSHOT_BUCKET` is optional and defaults to `deposit-screenshots`. The contact form reads `RESEND_API_KEY`, `CONTACT_TO_EMAIL` (both required for delivery) and `CONTACT_FROM_EMAIL` (optional sender), all server only. `NEXT_PUBLIC_SITE_URL` is still **not read by any code**; the site URL is hard-coded in `app/layout.tsx`, `app/robots.ts`, `app/sitemap.ts` and `lib/site.ts`.
 
 ## 7. Git history
 
-Counts below are as of the review, before the 2026-12-03 fix commits were merged into `main`. The branch then had 40,003 commits:
+State on 2026-12-09 (checked with `git status`, `git branch`, `git log`):
+
+- Branch `main`, working tree clean, in sync with `origin/main`. Tip commit `51e5c474 feat: restyle sign in and sign up as one card with phone and username`.
+- `git rev-list --count HEAD` reports **60,022** commits.
+
+Most of those commits are filler:
 
 | Commits | Content |
 |---|---|
 | "Initial commit from Create Next App" (2026-11-24) | Starter project |
-| "Build Veltrixtoken site pages and auth portal" (2026-11-26) | All current site code |
-| 40,001 later commits (2026-12-01 to 2026-12-02): one "refresh repository commit history" and 40,000 "expand commit history" | **No file changes.** They all share one file tree |
+| "Build Veltrixtoken site pages and auth portal" (2026-11-26) | The original site code |
+| 40,000 "expand commit history" (2026-12-01 to 2026-12-02) | **No file changes.** They all share one file tree |
+| 20,000 more empty commits (2026-12-03, batch 3) | **No file changes.** Requested by the owner to make GitHub show a long history |
 
-The history therefore says nothing about how the code evolved after 2026-11-26. The filler commits also make `git log` noisy. Removing them would mean rewriting history and force-pushing, which should only be done on explicit request.
+The history therefore says little about how the code evolved. The filler commits also make `git log` noisy. Removing them would mean rewriting history and force-pushing, which should only be done on explicit request.
 
 ## 8. Health check (2026-12-03)
 
@@ -194,6 +203,7 @@ The history therefore says nothing about how the code evolved after 2026-11-26. 
 | `npm run build` | Succeeds with no warnings (after the Tailwind fix) |
 | Visual check of the production build | Home, wallet, sign in, transactions, about, pricing and contact looked styled. Services, FAQ, register, offline, 404 and mobile widths not checked |
 | `npm run dev` | Not checked since the Tailwind fix |
+| Recheck (2026-12-09, this review) | `tsc --noEmit`, `npm run lint` and `npm run build` pass with no warnings; the build lists 19 routes |
 | Token wallet flow (2026-12-09) | Lint, type check and build pass. Register, deposit with screenshot, admin approval (1 to 1 credit), withdrawal hold and rejection refund, lightbox, bell and light mode checked in a browser at 390 px. Keyboard-only use, screen readers and desktop widths not checked |
 | Contact API called at runtime | Checked on local production builds with Resend stubbed: 200, 400, 429, 502 (rejected, network error, timeout) and 503 (not configured), plus the form's success and not-sent messages. **A real email has never been sent** |
 
@@ -209,12 +219,14 @@ In order of importance. Earlier fixed issues (Tailwind not compiled, broken char
 6. **Service worker.** It caches every same-origin GET with a fixed cache name and no size limit, and is registered in development too.
 7. **Tool leftovers are tracked.** `.superpowers/` (including `server.pid` files) is committed and not ignored.
 8. **Inconsistencies.** `/about`, `/faq`, `/contact` use the older `PageShell` header and footer while the landing, auth, member and admin screens have their own; `/pricing` now redirects to `/user/deposit`; `.env.example` still lists `DATABASE_URL`, `AUTH_SECRET` and `NEXT_PUBLIC_SITE_URL`, which no code reads; the site URL is hard-coded in four files.
-9. **Uncommitted dependency.** `package.json` and `package-lock.json` carry an uncommitted `@vercel/speed-insights` addition that is not used in code. It is the owner's change and was left alone.
+9. **Unused dependency.** `@vercel/speed-insights` is installed (the owner's change, now committed) but no code imports it.
 10. **Not yet checked:** keyboard-only use and a screen reader; the lightbox does not trap focus; reduced-motion (only the emblem ring and floating badges animate); desktop widths of the member screens (they use a centred 42 rem column); `npm run dev`.
 
 ## 10. What a real product would still need
 
 Before collecting real money: a server database (for example Supabase or Postgres), real authentication with server-side sessions and a proper admin login with roles, file storage for screenshots, server-side validation and rate limiting, an audit log of approvals, a payment or mobile money integration (or a documented manual process with checks against fraud), legal pages (terms, privacy, how funds are used) and a clear statement of the cause. Check what registration or licensing applies to collecting and holding other people's money in Ghana, and get that advice from a qualified person. Also tests and CI.
+
+The written plan for the database, real sign-in and screenshot storage is in `plan-neon.md`. It moves the project onto Neon: Lakebase Postgres for the data, Neon Auth for sign-in and Neon Object Storage for screenshots.
 
 ## 11. How to keep this file up to date
 
@@ -573,3 +585,77 @@ Newest entries go at the bottom.
 **Done:** Committed everything in the working tree on `feat/auth-screens-restyle`, including the owner's `@vercel/speed-insights` addition in `package.json` and `package-lock.json` (included this time because the owner said "all"), fast-forwarded local `main` to it and pushed `main` with a normal, non-forced push. Lint, the type check and the production build had passed on this code before the commit; nothing in code changed after that except these notes.
 
 **Left open:** The deployed site has not been checked. `@vercel/speed-insights` is installed but nothing in the code uses it yet. Local feature branches have not been deleted.
+
+### 2026-12-09: Full re-read of the project and update of this file
+
+**Request:** "read this project and understand everything about it and create a session.md file where everything you understand you explain it in the file and everything you do will update the file and everything you do should be noted in the session.md file"
+
+**Done:**
+- Read every source file: configuration (`next.config.ts`, `tsconfig.json`, `package.json`, `.env.example`, `eslint.config.mjs`), the wallet data layer (`types.ts`, `store.ts`, `validate.ts`, `format.ts`, `image.ts`), every route and page, the member screens, the admin panel, the auth portal, the landing page, the theme provider, the contact API and email helper, the service worker, `manifest.ts`, `robots.ts` and `sitemap.ts`, plus `globals.css` and the shared UI kit.
+- Checked the file against the code. Sections 1 to 6, 9 and 10 were correct, so they were left as they were. Three parts were out of date and are now fixed: section 7 (git now has 60,022 commits, the tree is clean and `main` is pushed at `51e5c474`), issue 9 of section 9 (`@vercel/speed-insights` is no longer uncommitted, it is just unused), and a row for today's checks in section 8.
+- Re-ran the checks (see the new section 8 row): `npx tsc --noEmit`, `npm run lint` and `npm run build` all pass with no warnings.
+
+**Files changed:** `session.md` only. No application code was changed. Nothing was committed or pushed.
+
+**Not checked:** the site was not opened in a browser this time, so every visual and flow claim in this file still comes from the earlier sessions listed above. No real email has been sent. Everything in section 9 stays open.
+
+**Left open:** All items in section 9. The next useful step is a real server database, or the first step of one, since browser-only storage is the biggest limit.
+
+### 2026-12-09: Plan for a move to Neon (database, sign-in, screenshots)
+
+**Request:** "Plan a move from browser-only storage to a real server database and real sign-in, and everything should be wired to neon"
+
+**Done:**
+- Wrote `plan-neon.md`: the target services (Lakebase Postgres, Neon Auth, Neon Object Storage, optional Realtime), the full SQL schema with its constraints, the sign-in design, the API route list, the client files to change, seven phases with checks and duration, what is still not covered, the environment variables and the risks.
+- Read the Neon and Neon Auth agent guides first, so the plan uses the services and steps those guides describe. Checked the machine: Neon CLI 9.15.0 is installed and a Neon account is already signed in (OAuth credentials file), so phase 0 can start without a new account. There is no `.env.local` yet and no Neon project was created.
+- Decided the credit rule becomes a database constraint (`credit = amount` for deposits), so the 1-to-1 rule cannot be broken later by a code change.
+- Raised one decision the plan needs before sign-in work: Neon Auth signs people in with **email and password**, and cannot create an account from a phone number first. The plan recommends adding an email field and keeping the phone as a profile field. The other option is self-managed auth plus an SMS provider, which costs more work and money.
+- Also decided the 4-digit secret code stops being a login factor: it is hashed on the server and checked when a deposit or withdrawal is confirmed, with an attempt limit.
+
+**Files changed:** `plan-neon.md` (new), `session.md` (a pointer in section 10 and this entry). No application code was changed, no package was installed, no Neon project was created. Nothing was committed or pushed.
+
+**Checks:** None needed: only two Markdown files changed, and the plan describes code that does not exist yet. `session.md` was the only modified file before this task (`git status`), and `plan-neon.md` is new.
+
+**Left open:** The whole plan. Phase 0 needs a yes to create the Neon project, and phase 2 needs a decision on email vs phone sign-in. The site still runs on browser storage, still has no real sign-in and still collects no money; section 9 is unchanged.
+
+### 2026-12-09: Neon is wired in (database, sign-in, storage) and checked end to end
+
+**Request:** "Start the Neon plan: create the project and the database schema from plan-neon.md, and use email plus password for sign-in as the plan recommends. and build everything when you are done", then the step-by-step Neon setup (init, deploy, wire each service, prove it with a build and a running app).
+
+**Done:**
+- Ran the Neon setup. `neon init -y --org-id org-gentle-hat-59052778 --project-id sparkling-flower-05653428 --branch production --services postgres,object-storage` linked project **Veltrixtoken** (`sparkling-flower-05653428`, org `org-gentle-hat-59052778`, branch `production` / `br-red-cherry-bexsdqch`), wrote `neon.ts`, and put 8 variables in `.env.local`. `neon deploy` then applied `auth: true` and the private bucket `deposit-screenshots` and pulled 11 variables.
+- Chose the driver: `pg` (node-postgres) over the pooled `DATABASE_URL`, because the app is Next.js on Vercel and the Neon guide recommends TCP with a pooled string there. Added `@neon/auth`, `@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`.
+- Wrote `db/migrations/0001_init.sql` (tables, the 1-to-1 credit check, partial unique index on token numbers, `approve_request`, `reject_request`, `create_withdrawal`, seed packages 250/500/700/1000 and the settings row) and `scripts/db-migrate.mjs`, then applied it: 4 packages and 1 settings row.
+- Sign-in is email + password (decision D1, option A). Added the server auth instance, the `/api/auth/[...path]` proxy, the browser client, `proxy.ts` route protection, and `POST /api/profile`, which creates the `members` row (username, phone, scrypt-hashed secret code) for a signed-in auth user.
+- Wired every service into the app: `GET /api/me`, `POST /api/me/notifications`, `POST /api/deposits` (multipart, server-side type/size check, upload to Object Storage, key in `requests`), `POST /api/withdrawals`, `POST /api/tickets`, and the admin routes `GET /api/admin/overview`, `POST /api/admin/requests/[id]/decision`, `GET /api/admin/requests/[id]/screenshot` (60 s signed URL), `POST/PATCH/DELETE /api/admin/packages`, `PUT /api/admin/settings`.
+- Rewrote the client: `src/lib/api/client.ts` returns the same `Result` shape, `UserShell` loads `/api/me`, the auth portal posts email + password to Neon Auth, the admin screen loads `/api/admin/overview` and shows "Not found" for members. Deleted `src/lib/wallet/store.ts` and the passcode gate.
+- Updated `README.md`, `.env.example` and sections 5 and 6 of this file.
+
+**Files changed (new):** `neon.ts`, `proxy.ts`, `db/migrations/0001_init.sql`, `scripts/db-migrate.mjs`, `scripts/e2e.mjs`, `src/lib/server/{db,auth,session,api,data,pin,ids,storage,limits,mappers}.ts`, `src/lib/auth/client.ts`, `src/lib/api/client.ts`, `src/app/api/{auth/[...path],me,me/notifications,profile,deposits,withdrawals,tickets}/route.ts`, `src/app/api/admin/{overview,packages,settings}/route.ts`, `src/app/api/admin/requests/[id]/{decision,screenshot}/route.ts`.
+**Files changed (edited):** `src/lib/wallet/types.ts`, `src/lib/wallet/image.ts`, `src/components/app/user-shell.tsx`, `src/components/app/admin/admin-screen.tsx`, `src/components/auth/auth-portal.tsx`, the five member screens, `package.json`, `package-lock.json`, `.gitignore` (`.neon`), `README.md`, `.env.example`, `session.md`.
+**Deleted:** `src/lib/wallet/store.ts`.
+
+**Checks:**
+- `npx tsc --noEmit`, `npm run lint` and `npm run build` all exit 0 (build lists 19 routes, 10 of them new API routes).
+- `npm start` on port 3000, then `node scripts/e2e.mjs`: **38/38 checks passed**. It covers sign-up, wallet creation, seed packages, a member getting 404 on admin, a 1.2 MB deposit with a real upload, `credit === amount`, a wrong secret code refused, a duplicate token refused, admin role by SQL, the admin queue, a signed URL that downloads 1,200,006 bytes, a member refused the screenshot URL, approve (balance 25000) and a second approve refused, a withdrawal holding 10000 (balance 15000), an over-balance withdrawal refused, a rejection refunding to 25000, a ticket reaching the admin, settings reaching the member, package add/hide, sign out (401 after), sign in again with the balance kept, and a wrong password refused. The script deletes its own test rows.
+- Viewed `/auth/login` in the browser: the card shows the new **Email address** field and the password field.
+
+**Left open:**
+- Nothing is deployed to Vercel. Production needs the same variables in Vercel, `NEON_AUTH_COOKIE_SECRET` set there, and `neon neon-auth domain add <origin>` for the production URL, or sign-in fails with "Invalid origin".
+- An admin account does not exist yet in production data; promote one with `update members set role = 'admin' ...` (the e2e run only promoted and removed its own test member).
+- Test-member screenshots stay in the bucket after the e2e cleanup (only rows are deleted). A later task can add cleanup of objects.
+- The plan's remaining phases are untouched: no Realtime, no payment provider, still no terms/privacy pages, no tests beyond `scripts/e2e.mjs`, and `NEXT_PUBLIC_SITE_URL` is still unused.
+
+### 2026-12-09: Remove the unused `DELETE /api/deposits` handler
+
+**Request:** "Remove the unused DELETE handler on /api/deposits. It lets any signed-in member delete any screenshot object by key, and nothing calls it."
+
+**Done:**
+- Deleted the `DELETE` export from `src/app/api/deposits/route.ts` and dropped the now-unused `deleteScreenshot` import. Any signed-in member could name a key and delete another member's screenshot; no client code called it.
+- Kept `deleteScreenshot` in `src/lib/server/storage.ts` as a server helper, but nothing uses it now.
+
+**Files changed:** `src/app/api/deposits/route.ts`, `session.md`.
+
+**Checks:** `npx tsc --noEmit` exit 0, `npm run lint` exit 0. Did not rerun the build or `scripts/e2e.mjs` (the script never calls this route).
+
+**Left open:** Nothing for this task. `deleteScreenshot` is unused; remove it if no future cleanup job needs it.
