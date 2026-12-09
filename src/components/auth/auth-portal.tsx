@@ -2,14 +2,33 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { KeyRound, Lock, Mail, Phone } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, KeyRound, Lock, Phone, ShieldCheck, Sparkles, User } from "lucide-react";
 import { BrandLogo } from "@/components/app/brand";
-import { btnHighlight, Eyebrow, Field, FormMessage, inputClass, withIcon } from "@/components/app/ui";
+import { btnHighlight, btnPrimary, Eyebrow, Field, FormMessage, inputClass, withIcon } from "@/components/app/ui";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { currentMember, registerMember, signIn, useDb } from "@/lib/wallet/store";
 import { cn } from "@/lib/utils";
 
 type Mode = "signin" | "register";
+
+/** Password input with a show/hide eye button on the right. */
+function PasswordInput({ id, name, placeholder, autoComplete }: { id: string; name: string; placeholder: string; autoComplete: string }) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <>
+      <input id={id} name={name} type={visible ? "text" : "password"} autoComplete={autoComplete} required placeholder={placeholder} className={cn(inputClass, withIcon, "pr-12")} />
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        aria-label={visible ? "Hide password" : "Show password"}
+        aria-pressed={visible}
+        className="absolute right-3 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-text-muted transition hover:text-text"
+      >
+        {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+      </button>
+    </>
+  );
+}
 
 export function AuthPortal({ mode }: { mode: Mode }) {
   const router = useRouter();
@@ -28,10 +47,14 @@ export function AuthPortal({ mode }: { mode: Mode }) {
     const form = new FormData(e.currentTarget);
     const get = (name: string) => String(form.get(name) ?? "");
     setError(null);
+    if (register && get("password") !== get("confirm")) {
+      setError("The two passwords do not match.");
+      return;
+    }
     setPending(true);
     const result = register
-      ? await registerMember({ email: get("email"), phone: get("phone"), password: get("password"), pin: get("pin") })
-      : await signIn(get("identifier"), get("password"));
+      ? await registerMember({ username: get("username"), phone: get("phone"), password: get("password"), pin: get("pin") })
+      : await signIn(get("phone"), get("password"));
     setPending(false);
     if (!result.ok) {
       setError(result.error);
@@ -42,85 +65,86 @@ export function AuthPortal({ mode }: { mode: Mode }) {
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-background">
-      <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-0 h-96 w-96 -translate-x-1/2 rounded-full bg-primary/20 blur-[110px]" />
-      <div className="relative mx-auto flex min-h-screen w-full max-w-md flex-col px-4 py-6">
-        <div className="flex items-center justify-between">
-          <BrandLogo subtitle="Digital wallet experience" />
+      <div aria-hidden="true" className="bg-grid pointer-events-none absolute inset-0 opacity-60 [mask-image:linear-gradient(to_bottom,black,transparent_70%)]" />
+      <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-0 h-96 w-96 -translate-x-1/2 rounded-full bg-primary/25 blur-[110px]" />
+
+      <div className="relative mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-4 py-6">
+        <div className="mb-3 flex justify-end">
           <ThemeToggle />
         </div>
 
-        <div className="my-auto py-10">
-          <Eyebrow>{register ? "Create account" : "Member sign in"}</Eyebrow>
-          <h1 className="mt-4 font-display text-4xl font-extrabold leading-tight tracking-tight text-text">
-            {register ? (
-              <>
-                Open your <span className="text-secondary">wallet.</span>
-              </>
-            ) : (
-              <>
-                Welcome <span className="text-secondary">back.</span>
-              </>
-            )}
-          </h1>
+        <div className="rounded-[2rem] border border-border bg-surface/95 p-6 shadow-[0_30px_80px_rgba(0,0,0,0.4)] backdrop-blur sm:p-8">
+          <BrandLogo subtitle="Digital wallet experience" />
+
+          <Eyebrow className="mt-8">{register ? "Create your workspace" : "Member sign in"}</Eyebrow>
+          <h1 className="mt-4 font-display text-4xl font-extrabold tracking-tight text-text">{register ? "Join Veltrixtoken" : "Welcome back"}</h1>
           <p className="mt-3 text-sm leading-6 text-text-muted">
             {register
-              ? "Create your account and choose a 4-digit secret code. You will use the code to confirm deposits and withdrawals."
-              : "Sign in with your email or phone number to see your balance and requests."}
+              ? "Your wallet and its unique wallet ID are created automatically after successful registration."
+              : "Enter the details connected to your Veltrixtoken account."}
           </p>
 
-          <form onSubmit={onSubmit} noValidate className="mt-8 space-y-5 rounded-3xl border border-border bg-surface p-5 sm:p-6">
+          <form onSubmit={onSubmit} noValidate className="mt-7 space-y-5">
             {register ? (
-              <>
-                <Field label="Email" icon={Mail} htmlFor="email">
-                  <input id="email" name="email" type="email" autoComplete="email" required placeholder="you@example.com" className={cn(inputClass, withIcon)} />
-                </Field>
-                <Field label="Phone number" icon={Phone} htmlFor="phone" hint="The number you will pay with, like 0241234567.">
-                  <input id="phone" name="phone" type="tel" autoComplete="tel" inputMode="tel" required placeholder="0241234567" className={cn(inputClass, withIcon)} />
-                </Field>
-              </>
-            ) : (
-              <Field label="Email or phone number" icon={Mail} htmlFor="identifier">
-                <input id="identifier" name="identifier" type="text" autoComplete="username" required placeholder="you@example.com or 0241234567" className={cn(inputClass, withIcon)} />
+              <Field label="Username" icon={User} htmlFor="username">
+                <input id="username" name="username" type="text" autoComplete="username" required placeholder="Choose a username" className={cn(inputClass, withIcon)} />
               </Field>
-            )}
+            ) : null}
 
-            <Field label="Password" icon={Lock} htmlFor="password" hint={register ? "At least 8 characters." : undefined}>
-              <input id="password" name="password" type="password" autoComplete={register ? "new-password" : "current-password"} required minLength={register ? 8 : undefined} placeholder="••••••••" className={cn(inputClass, withIcon)} />
+            <Field label="Phone number" icon={Phone} htmlFor="phone">
+              <input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" required placeholder="0XX XXX XXXX" className={cn(inputClass, withIcon)} />
+            </Field>
+
+            <Field label="Password" icon={Lock} htmlFor="password">
+              <PasswordInput id="password" name="password" autoComplete={register ? "new-password" : "current-password"} placeholder={register ? "Minimum 8 characters" : "Enter your password"} />
             </Field>
 
             {register ? (
-              <Field label="4-digit secret code" icon={KeyRound} htmlFor="pin" hint="Numbers only. Do not share it with anyone.">
-                <input
-                  id="pin"
-                  name="pin"
-                  type="password"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  maxLength={4}
-                  required
-                  placeholder="••••"
-                  onInput={(e) => {
-                    e.currentTarget.value = e.currentTarget.value.replace(/\D/g, "");
-                  }}
-                  className={cn(inputClass, withIcon, "tracking-[0.5em]")}
-                />
-              </Field>
+              <>
+                <Field label="Confirm password" icon={ShieldCheck} htmlFor="confirm">
+                  <PasswordInput id="confirm" name="confirm" autoComplete="new-password" placeholder="Repeat password" />
+                </Field>
+                <Field label="4-digit secret code" icon={KeyRound} htmlFor="pin" hint="You will enter this code to confirm deposits and withdrawals. Do not share it.">
+                  <input
+                    id="pin"
+                    name="pin"
+                    type="password"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={4}
+                    required
+                    placeholder="••••"
+                    onInput={(e) => {
+                      e.currentTarget.value = e.currentTarget.value.replace(/\D/g, "");
+                    }}
+                    className={cn(inputClass, withIcon, "tracking-[0.5em]")}
+                  />
+                </Field>
+              </>
             ) : null}
 
             {error ? <FormMessage tone="error">{error}</FormMessage> : null}
 
-            <button type="submit" disabled={pending} className={btnHighlight}>
-              {pending ? "Please wait…" : register ? "Create my account" : "Sign in"}
-            </button>
+            {register ? (
+              <button type="submit" disabled={pending} className={btnHighlight}>
+                <Sparkles size={18} aria-hidden="true" />
+                {pending ? "Please wait…" : "Create Veltrixtoken account"}
+              </button>
+            ) : (
+              <button type="submit" disabled={pending} className={btnPrimary}>
+                <ArrowRight size={18} aria-hidden="true" />
+                {pending ? "Please wait…" : "Log Back In"}
+              </button>
+            )}
           </form>
 
           <p className="mt-6 text-center text-sm text-text-muted">
-            {register ? "Already a member? " : "New here? "}
+            {register ? "Already a member? " : "New to Veltrixtoken? "}
             <Link href={register ? "/auth/login" : "/auth/register"} className="font-bold text-secondary hover:underline">
-              {register ? "Sign in" : "Create an account"}
+              {register ? "Sign in" : "Create your account"}
             </Link>
           </p>
-          <p className="mt-4 text-center text-xs leading-5 text-text-muted">Demo build: your account is saved in this browser only.</p>
+          <p className="mt-4 text-center text-xs text-text-muted">Demo build · your account is saved in this browser only</p>
         </div>
       </div>
     </div>

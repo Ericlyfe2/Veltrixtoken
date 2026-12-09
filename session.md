@@ -13,7 +13,7 @@ Last updated: 2026-12-09
 
 Veltrixtoken is a **front-end demo of a mobile-first token wallet**, themed in crimson with light and dark modes (dark is the default). It was rebuilt on 2026-12-09 from a crypto wallet demo into a token wallet modelled on the BlexxToken screens the owner supplied (the owner said it is a fundraising deposit service):
 
-- Visitors see a landing page and register or sign in (email or phone, password, 4-digit secret code). Registering creates a wallet ID like `VTX-WAL-123456`.
+- Visitors see a landing page and register (username, phone number, password typed twice, 4-digit secret code) or sign in (phone number and password, with a show/hide eye button). Registering creates a wallet ID like `VTX-WAL-123456`.
 - Members have five tabs: Home, Deposit, Withdraw, Activity, Support.
 - A **deposit** is: pick a package, enter the 12-character token number, the secret code and the payment phone, attach a payment screenshot. It stays *pending* until an administrator approves it, which credits the wallet. **Credit equals the amount paid, 1 to 1.** The reference screens showed 10x and 20x credit; that was refused as the shape of a deposit scam and replaced with 1 to 1 (owner agreed). Do not add multipliers or a credit-rate setting.
 - A **withdrawal** holds the amount at once (so it cannot be requested twice), then the administrator approves it (paid out by hand) or rejects it (amount returns to the wallet).
@@ -108,7 +108,7 @@ Outside the repository, the parent folder holds screenshots (`*.png`) and `.play
 | Route | Source | What it shows |
 |---|---|---|
 | `/` | `components/landing/landing-page.tsx` | Landing page: hero, sign-in buttons, four-step explainer |
-| `/auth/login`, `/auth/register` | `components/auth/auth-portal.tsx` | Sign in / create account. Signed-in visitors are sent to `/user/home` |
+| `/auth/login`, `/auth/register` | `components/auth/auth-portal.tsx` | Sign in (phone, password) / create account (username, phone, password, confirm, secret code), shown as one card like the BlexxToken screens. Signed-in visitors are sent to `/user/home` |
 | `/user` | redirect | Goes to `/user/home` |
 | `/user/home` | `pages/home-screen.tsx` | Balance, wallet ID (copy), request count, account, quick actions, latest requests |
 | `/user/deposit` | `pages/deposit-screen.tsx` | Package picker, token number, secret code, phone, screenshot (preview), submit |
@@ -143,7 +143,7 @@ Loads the five fonts as CSS variables, sets site metadata (title template `%s | 
 - `store.ts` keeps one JSON document under `localStorage["vt-demo-db-v1"]` (members, requests, packages, tickets, settings, current session). `useDb()` (via `useSyncExternalStore`) re-renders on changes in this tab and, through the `storage` event, other tabs. Every change goes through `mutate()`, which edits a copy and saves it only if the change succeeds and the browser has space.
 - Money is whole **pesewas** (GH₵ 1.00 = 100). `CREDIT_RATE = 1` is a constant, not a setting.
 - Passwords, secret codes and the admin passcode are salted SHA-256 hashes (a weaker fallback hash where the browser has no `crypto.subtle`, such as plain HTTP on a LAN address). Real security would need a server.
-- Rules enforced: unique email, phone and wallet ID; token numbers are 12 letters or digits and cannot be reused unless the earlier deposit was rejected; the secret code must match for deposits and withdrawals; withdrawals cannot exceed the balance and are held on request; a request can be decided once.
+- Rules enforced: unique username (not case sensitive), phone number and wallet ID; passwords are at least 8 characters; token numbers are 12 letters or digits and cannot be reused unless the earlier deposit was rejected; the secret code must match for deposits and withdrawals; withdrawals cannot exceed the balance and are held on request; a request can be decided once.
 - Screenshots are shrunk to a JPEG of at most 1000 px (`image.ts`) so they fit in `localStorage` (about 5 MB in total, so only a limited number fit).
 - The admin session lives in `sessionStorage` (this tab only). The admin passcode is set by whoever first opens `/admin` in that browser.
 - WhatsApp number and payment instructions are admin settings stored in the same document (no environment variable). The WhatsApp button is hidden until a number is set.
@@ -550,3 +550,26 @@ Newest entries go at the bottom.
 **Done:** Fetched from GitHub (remote `main` had not moved), committed this log entry and pushed `main` with a normal, non-forced push.
 
 **Left open:** The deployed site has not been checked, and no live site was verified. Local feature branches have not been deleted. The owner's uncommitted `package.json` and `package-lock.json` changes remain in the working tree.
+
+### 2026-12-09: Sign-in and sign-up restyled like the BlexxToken screens
+
+**Request:** "make the sign in and sign up be like this" with two screenshots (sign in: phone and password; sign up: username, phone, optional referral code, password, confirm password).
+
+**Done:**
+- Rebuilt `components/auth/auth-portal.tsx` as one rounded card with the logo inside, a "MEMBER SIGN IN" / "CREATE YOUR WORKSPACE" label, "Welcome back" / "Join Veltrixtoken", and the same field order, icons and show/hide eye buttons. Sign in uses a crimson "Log Back In" button; sign up uses the coral highlight button "Create Veltrixtoken account". The page keeps the crimson scheme, with a faint grid and glow behind the card.
+- Members now sign in with **phone number and password** and register with a **username** instead of an email (`Member.username` replaces `email`; `validateUsername` replaces `validateEmail`; admin screens and the home greeting show the username). Demo data saved earlier with an email is migrated on load (the part before the @ becomes the username).
+- Three deliberate differences from the screenshots: (1) no referral code field, because the site has no referral feature and referral codes tied to deposits are a recruitment pattern, so none was added; (2) a "4-digit secret code" field stays on sign up because deposits and withdrawals are confirmed with it; (3) passwords need 8 characters, not 6. The "Protected member access" footer line was reworded to "Demo build · your account is saved in this browser only".
+
+**Files changed:** `src/components/auth/auth-portal.tsx`, `src/lib/wallet/types.ts`, `validate.ts`, `store.ts`, `src/components/app/admin/admin-screen.tsx`, `src/components/app/pages/home-screen.tsx`, `session.md`. Branch `feat/auth-screens-restyle`; nothing committed.
+
+**Checks:** `npm run lint`, `tsc --noEmit` and `npm run build` pass. Tested on a local production build at 390 px in dark and light: sign in with a wrong password (error shown), eye button, sign in with spaces in the phone number, migrated older account (greeting "member"), sign up with a too-short username, mismatched passwords, a duplicate phone and a valid sign up (new wallet ID, redirected home). The temporary `.claude/launch.json` was removed. Not checked: keyboard-only use and a screen reader.
+
+**Left open:** Not committed or pushed. The owner may still want a referral feature; that would need a clear, non-multiplying purpose first.
+
+### 2026-12-09: Commit, merge and push of the sign-in and sign-up restyle
+
+**Request:** "commit and push all."
+
+**Done:** Committed everything in the working tree on `feat/auth-screens-restyle`, including the owner's `@vercel/speed-insights` addition in `package.json` and `package-lock.json` (included this time because the owner said "all"), fast-forwarded local `main` to it and pushed `main` with a normal, non-forced push. Lint, the type check and the production build had passed on this code before the commit; nothing in code changed after that except these notes.
+
+**Left open:** The deployed site has not been checked. `@vercel/speed-insights` is installed but nothing in the code uses it yet. Local feature branches have not been deleted.

@@ -1,10 +1,10 @@
 export const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
 export const SCREENSHOT_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-export function validateEmail(value: string): string | null {
+export function validateUsername(value: string): string | null {
   const v = value.trim();
-  if (!v) return "Enter your email address.";
-  if (v.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return "Enter a valid email address.";
+  if (!v) return "Choose a username.";
+  if (!/^[A-Za-z0-9_.]{3,20}$/.test(v)) return "Use 3 to 20 letters, numbers, dots or underscores.";
   return null;
 }
 

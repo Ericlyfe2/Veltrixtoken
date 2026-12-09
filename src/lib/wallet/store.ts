@@ -6,7 +6,7 @@
  */
 import { useSyncExternalStore } from "react";
 import type { Db, DepositPackage, Member, RequestStatus, Result, Settings, WalletRequest } from "./types";
-import { normalizePhone, normalizeToken, validateEmail, validatePassword, validatePin } from "./validate";
+import { normalizePhone, normalizeToken, validatePassword, validatePin, validateUsername } from "./validate";
 
 /** Deposits add exactly what was paid. This is deliberately a constant, not a setting. */
 export const CREDIT_RATE = 1;
@@ -87,9 +87,12 @@ function load(): Db {
       const parsed = JSON.parse(raw) as Partial<Db>;
       if (parsed && parsed.version === 1 && Array.isArray(parsed.members) && Array.isArray(parsed.requests)) {
         const base = emptyDb();
+        // Demo data saved before the username change used an email address; keep its first part as the username.
+        const members = parsed.members.map((m) => ({ ...m, username: m.username ?? (m as unknown as { email?: string }).email?.split("@")[0] ?? "member" }));
         return {
           ...base,
           ...parsed,
+          members,
           packages: Array.isArray(parsed.packages) ? parsed.packages : base.packages,
           tickets: Array.isArray(parsed.tickets) ? parsed.tickets : [],
           settings: { ...base.settings, ...(parsed.settings ?? {}) },
@@ -158,9 +161,9 @@ export function memberRequests(db: Db, memberId: string): WalletRequest[] {
 
 /* ---------- members ---------- */
 
-export async function registerMember(input: { email: string; phone: string; password: string; pin: string }): Promise<Result<Member>> {
-  const emailError = validateEmail(input.email);
-  if (emailError) return fail(emailError);
+export async function registerMember(input: { username: string; phone: string; password: string; pin: string }): Promise<Result<Member>> {
+  const usernameError = validateUsername(input.username);
+  if (usernameError) return fail(usernameError);
   const phone = normalizePhone(input.phone);
   if (!phone) return fail("Enter a valid 10-digit phone number, like 0241234567.");
   const passwordError = validatePassword(input.password);
@@ -168,18 +171,18 @@ export async function registerMember(input: { email: string; phone: string; pass
   const pinError = validatePin(input.pin);
   if (pinError) return fail("Choose a 4-digit secret code (numbers only).");
 
-  const email = input.email.trim().toLowerCase();
+  const username = input.username.trim();
   const salt = newSalt();
   const [passwordHash, pinHash] = await Promise.all([hash(input.password, salt), hash(input.pin, salt)]);
 
   return mutate((db) => {
-    if (db.members.some((m) => m.email === email)) return fail("An account with this email already exists. Sign in instead.");
+    if (db.members.some((m) => m.username.toLowerCase() === username.toLowerCase())) return fail("That username is taken. Choose another one.");
     if (db.members.some((m) => m.phone === phone)) return fail("An account with this phone number already exists. Sign in instead.");
     let walletId = randomWalletId();
     while (db.members.some((m) => m.walletId === walletId)) walletId = randomWalletId();
     const member: Member = {
       id: randomId("mem"),
-      email,
+      username,
       phone,
       walletId,
       balance: 0,
@@ -195,13 +198,13 @@ export async function registerMember(input: { email: string; phone: string; pass
   });
 }
 
-export async function signIn(identifier: string, password: string): Promise<Result<Member>> {
+export async function signIn(phoneInput: string, password: string): Promise<Result<Member>> {
   const db = getSnapshot();
   if (!db) return fail("The store is not ready yet. Try again.");
-  const id = identifier.trim();
-  const asPhone = normalizePhone(id);
-  const member = db.members.find((m) => (asPhone ? m.phone === asPhone : m.email === id.toLowerCase()));
+  const phone = normalizePhone(phoneInput);
   const wrong = "Those details do not match an account on this device.";
+  if (!phone) return fail("Enter a valid 10-digit phone number, like 0241234567.");
+  const member = db.members.find((m) => m.phone === phone);
   if (!member) return fail(wrong);
   if ((await hash(password, member.salt)) !== member.passwordHash) return fail(wrong);
   return mutate((draft) => {

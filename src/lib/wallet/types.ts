@@ -5,7 +5,8 @@ export type RequestStatus = "pending" | "approved" | "rejected";
 
 export interface Member {
   id: string;
-  email: string;
+  /** Display name chosen at sign-up (3 to 20 letters, digits, dots or underscores). */
+  username: string;
   phone: string;
   /** Format VTX-WAL-123456 */
   walletId: string;

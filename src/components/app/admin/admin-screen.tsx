@@ -232,7 +232,7 @@ function RequestCard({ db, request, onShot }: { db: Db; request: WalletRequest; 
       </div>
 
       <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-        <Info label="Member" value={member ? member.email : "Deleted member"} />
+        <Info label="Member" value={member ? member.username : "Deleted member"} />
         <Info label="Wallet" value={member?.walletId ?? "-"} />
         <Info label={deposit ? "Paid from" : "Pay out to"} value={request.phone} />
         {deposit ? <Info label="Token number" value={request.tokenNumber ?? "-"} mono /> : <Info label="Network" value={request.network ?? "-"} />}
@@ -259,7 +259,7 @@ function RequestCard({ db, request, onShot }: { db: Db; request: WalletRequest; 
               <p className="text-sm font-semibold text-text">
                 {confirming === "approved"
                   ? deposit
-                    ? `Approve and add ${formatMoney(request.credit)} to ${member?.email ?? "the member"}?`
+                    ? `Approve and add ${formatMoney(request.credit)} to ${member?.username ?? "the member"}?`
                     : `Approve this withdrawal of ${formatMoney(request.amount)}?`
                   : deposit
                     ? "Reject this deposit? Nothing is credited."
@@ -423,7 +423,7 @@ function Members({ db }: { db: Db }) {
           {[...db.members].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((m) => (
             <li key={m.id} className="rounded-2xl border border-border bg-background p-4 text-sm">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <p className="break-all font-semibold text-text">{m.email}</p>
+                <p className="break-all font-semibold text-text">{m.username}</p>
                 <p className="font-display text-lg font-extrabold text-text">{formatMoney(m.balance)}</p>
               </div>
               <p className="mt-1 text-xs text-text-muted">
@@ -452,7 +452,7 @@ function Tickets({ db }: { db: Db }) {
                 <p className="font-semibold text-text">{t.subject}</p>
                 <p className="mt-1 whitespace-pre-line text-text-muted">{t.message}</p>
                 <p className="mt-2 text-xs text-text-muted">
-                  {m ? `${m.email} · ${m.phone}` : "Deleted member"} · {formatDateTime(t.createdAt)}
+                  {m ? `${m.username} · ${m.phone}` : "Deleted member"} · {formatDateTime(t.createdAt)}
                 </p>
               </li>
             );

@@ -32,7 +32,7 @@ export function HomeScreen() {
 
   return (
     <>
-      <HeroCard eyebrow="Member overview" title={<span className="break-words">Good to see you, {member.email}.</span>}>
+      <HeroCard eyebrow="Member overview" title={<span className="break-words">Good to see you, {member.username}.</span>}>
         Your balance, requests and latest account activity are organized below.
       </HeroCard>
 
