@@ -542,3 +542,11 @@ Newest entries go at the bottom.
 **Done:** Committed this log entry on `feat/token-wallet-platform`, then fast-forwarded local `main` to that branch and re-ran lint, the type check and the production build on `main`. The owner's uncommitted `package.json` and `package-lock.json` changes were left alone.
 
 **Left open:** Not pushed. The local branches (`feat/token-wallet-platform` and earlier ones) have not been deleted.
+
+### 2026-12-09: Push of the token wallet rebuild
+
+**Request:** "Yes, push main."
+
+**Done:** Fetched from GitHub (remote `main` had not moved), committed this log entry and pushed `main` with a normal, non-forced push.
+
+**Left open:** The deployed site has not been checked, and no live site was verified. Local feature branches have not been deleted. The owner's uncommitted `package.json` and `package-lock.json` changes remain in the working tree.
