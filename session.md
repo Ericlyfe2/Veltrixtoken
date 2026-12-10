@@ -659,3 +659,32 @@ Newest entries go at the bottom.
 **Checks:** `npx tsc --noEmit` exit 0, `npm run lint` exit 0. Did not rerun the build or `scripts/e2e.mjs` (the script never calls this route).
 
 **Left open:** Nothing for this task. `deleteScreenshot` is unused; remove it if no future cleanup job needs it.
+
+### 2026-12-10: Trim the Claude Code agent descriptions
+
+**Request:** "do this  Claude to trim agent descriptions in .claude/agents/"
+
+**Done:**
+- The project has no `.claude/agents/` folder, so this was done on the user-level `~/.claude/agents/` (outside the repository).
+- Backed the folder up to `~/.claude/agents-backup-2026-12-10/`.
+- Rewrote the `description` line of all 279 agent files to one short line (79 characters at most, about 54 on average; total about 15,000 characters, down from over 60,000). Names, other frontmatter and prompt bodies were not touched. The 16 files without agent frontmatter were left alone.
+
+**Files changed:** 279 files in `~/.claude/agents/`; `session.md` in the repository.
+
+**Checks:** A script compared every edited file with its backup: only the description differs in all 279. All descriptions are single-line unquoted YAML.
+
+**Left open:** A new Claude Code session is needed to load the shorter descriptions. Delete the backup folder once satisfied. Plugin agents are not in this folder and were not changed.
+
+### 2026-12-10: Fix `opencode` failing to start, then commit and push this log
+
+**Request:** "commit and push session.md and fix this error" (`opencode` exited with "Background service failed to start").
+
+**Cause:** opencode auto-updated from 2.5.0 to 2.5.1. The new background service hit `SQLiteError: disk I/O error` while opening its database (`~/.local/share/opencode/log/opencode.log`), but stayed running and answered HTTP 500, so every later `opencode` connected to it and failed. Why the I/O error happened was not established; a clash with the old service during the update is a guess. The C: drive had about 27 GB free.
+
+**Done:** Ran `opencode service stop` (the old process took a moment to exit), then `opencode service start`. No files, settings or data were changed.
+
+**Files changed:** `session.md`.
+
+**Checks:** `/api/info` answers with version 2.5.1, `/api/session?limit=3` returns 3 sessions, and no new errors appeared in the log after the restart. The interactive screen was not opened.
+
+**Left open:** If it happens again, run `opencode service restart`. If the disk I/O error comes back, back up `~/.local/share/opencode/opencode.db` (about 1.3 GB) and check the drive.
