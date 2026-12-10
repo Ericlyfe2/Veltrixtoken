@@ -7,6 +7,7 @@ import { btnGhost, btnPrimary, Eyebrow, Field, FormMessage, inputClass, Panel, S
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { cn } from "@/lib/utils";
 import { formatDateTime, formatMoney } from "@/lib/wallet/format";
+import { liveMultiplier } from "@/lib/wallet/promotion";
 import { adminApi } from "@/lib/api/client";
 import { authClient } from "@/lib/auth/client";
 import type { AdminData, RequestStatus, WalletRequest } from "@/lib/wallet/types";
@@ -138,11 +139,13 @@ function Dashboard({ data, refresh }: { data: AdminData; refresh: () => Promise<
       </header>
 
       <main className="mx-auto w-full max-w-4xl space-y-4 px-4 pb-16 pt-5">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <Stat label="Pending deposits" value={String(pendingDeposits)} />
           <Stat label="Pending withdrawals" value={String(pendingWithdrawals)} />
           <Stat label="Members" value={String(data.members.length)} />
           <Stat label="Member balances" value={formatMoney(held)} />
+          <Stat label="Bonus paid" value={formatMoney(data.promotionTotals.bonusPaid)} />
+          <Stat label="Bonus promised" value={formatMoney(data.promotionTotals.bonusPending)} />
         </div>
 
         <div role="tablist" aria-label="Admin sections" className="flex flex-wrap gap-2">
@@ -167,6 +170,9 @@ function Dashboard({ data, refresh }: { data: AdminData; refresh: () => Promise<
     </div>
   );
 }
+
+/** The rate that new deposits get right now. */
+const liveRate = (settings: AdminData["settings"]) => liveMultiplier(settings.depositMultiplier, settings.promotionEnabled);
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
@@ -269,6 +275,12 @@ function RequestCard({ data, request, onShot, refresh }: { data: AdminData; requ
         <Info label={deposit ? "Paid from" : "Pay out to"} value={request.phone} />
         {deposit ? <Info label="Token number" value={request.tokenNumber ?? "-"} mono /> : <Info label="Network" value={request.network ?? "-"} />}
         {deposit ? <Info label="Credit if approved" value={formatMoney(request.credit)} /> : null}
+        {deposit && request.bonus > 0 ? (
+          <Info
+            label={request.multiplier === 1 ? "Bonus" : `Bonus (${request.multiplier}× rate)`}
+            value={`${formatMoney(request.bonus)} of ${formatMoney(request.credit)}`}
+          />
+        ) : null}
         <Info label="Submitted" value={formatDateTime(request.createdAt)} />
         {request.decidedAt ? <Info label="Decided" value={formatDateTime(request.decidedAt)} /> : null}
         {request.note ? <Info label="Note" value={request.note} /> : null}
@@ -376,6 +388,9 @@ function PackagesAndSettings({ data, refresh }: { data: AdminData; refresh: () =
   const [instructions, setInstructions] = useState(data.settings.paymentInstructions);
   const [whatsapp, setWhatsapp] = useState(data.settings.whatsappNumber);
   const [settingsMsg, setSettingsMsg] = useState<{ tone: "error" | "success"; text: string } | null>(null);
+  const [promotionMsg, setPromotionMsg] = useState<{ tone: "error" | "success"; text: string } | null>(null);
+  const [multiplier, setMultiplier] = useState(String(data.settings.depositMultiplier));
+  const [enabled, setEnabled] = useState(data.settings.promotionEnabled);
   const [busy, setBusy] = useState(false);
 
   async function onAdd(e: React.FormEvent) {
@@ -396,9 +411,28 @@ function PackagesAndSettings({ data, refresh }: { data: AdminData; refresh: () =
   async function onSave(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
-    const result = await adminApi.saveSettings({ paymentInstructions: instructions, whatsappNumber: whatsapp });
+    const result = await adminApi.saveSettings({
+      paymentInstructions: instructions,
+      whatsappNumber: whatsapp,
+      depositMultiplier: Number(multiplier),
+      promotionEnabled: enabled,
+    });
     setBusy(false);
     setSettingsMsg(result.ok ? { tone: "success", text: "Saved." } : { tone: "error", text: result.error });
+    if (result.ok) await refresh();
+  }
+
+  async function onSavePromotion(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    const result = await adminApi.saveSettings({
+      paymentInstructions: instructions,
+      whatsappNumber: whatsapp,
+      depositMultiplier: Number(multiplier),
+      promotionEnabled: enabled,
+    });
+    setBusy(false);
+    setPromotionMsg(result.ok ? { tone: "success", text: "Promotion saved." } : { tone: "error", text: result.error });
     if (result.ok) await refresh();
   }
 
@@ -417,16 +451,61 @@ function PackagesAndSettings({ data, refresh }: { data: AdminData; refresh: () =
   return (
     <>
       <Panel>
+        <Eyebrow>Deposit promotion</Eyebrow>
+        <p className="mt-3 text-sm leading-6 text-text-muted">
+          A new deposit credits the wallet {liveRate(data.settings)}× the amount paid. The extra part is the promotional
+          bonus, and Veltrixtoken pays for it. The rate is copied onto each request when the member submits it, so lowering
+          it never changes a deposit that already exists.
+        </p>
+        <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+          <div className="rounded-2xl border border-border bg-background p-4">
+            <dt className="text-xs font-semibold text-text-muted">Bonus paid</dt>
+            <dd className="mt-1 font-display text-lg font-extrabold text-text">{formatMoney(data.promotionTotals.bonusPaid)}</dd>
+          </div>
+          <div className="rounded-2xl border border-border bg-background p-4">
+            <dt className="text-xs font-semibold text-text-muted">Bonus promised (pending)</dt>
+            <dd className="mt-1 font-display text-lg font-extrabold text-text">{formatMoney(data.promotionTotals.bonusPending)}</dd>
+          </div>
+        </dl>
+        <form onSubmit={onSavePromotion} noValidate className="mt-5 space-y-4">
+          <Field label="Credit rate (1 to 100)" htmlFor="multiplier" hint="10 means a member who pays GH₵ 100 gets GH₵ 1,000 in the wallet.">
+            <input
+              id="multiplier"
+              inputMode="numeric"
+              value={multiplier}
+              onChange={(e) => setMultiplier(e.target.value.replace(/\D/g, ""))}
+              className={inputClass}
+            />
+          </Field>
+          <label className="flex items-center gap-3 text-sm font-semibold text-text">
+            <input
+              type="checkbox"
+              checked={enabled}
+              onChange={(e) => setEnabled(e.target.checked)}
+              className="h-5 w-5 rounded border-border accent-[var(--color-primary)]"
+            />
+            Promotion is on (when off, every new deposit is credited 1 to 1)
+          </label>
+          {promotionMsg ? <FormMessage tone={promotionMsg.tone}>{promotionMsg.text}</FormMessage> : null}
+          <button type="submit" disabled={busy} className={btnPrimary}>
+            Save promotion
+          </button>
+        </form>
+      </Panel>
+
+      <Panel>
         <Eyebrow>Deposit packages</Eyebrow>
         <p className="mt-3 text-sm leading-6 text-text-muted">
-          Wallet credit always equals the amount paid (rate 1 to 1). The rate is fixed and cannot be changed here.
+          Each package shows the amount to pay and the wallet credit at the current {liveRate(data.settings)}× rate.
         </p>
         <ul className="mt-4 space-y-3">
           {data.packages.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-background p-4">
               <div>
                 <p className="font-display text-lg font-extrabold text-text">{formatMoney(p.amount)}</p>
-                <p className="text-xs text-text-muted">{p.active ? "Shown to members" : "Hidden from members"}</p>
+                <p className="text-xs text-text-muted">
+                  Credits {formatMoney(p.amount * liveRate(data.settings))} · {p.active ? "Shown to members" : "Hidden from members"}
+                </p>
               </div>
               <div className="flex items-center gap-2">
                 <button type="button" onClick={() => toggle(p.id, !p.active)} className="rounded-xl border border-border px-3 py-2 text-sm font-semibold text-text-muted transition hover:border-primary/40 hover:text-text">

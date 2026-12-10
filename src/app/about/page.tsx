@@ -42,7 +42,7 @@ export default function AboutPage() {
               </div>
               <div className="text-text-muted leading-7 space-y-4">
                 <p>You pay using the details shown on the Deposit page, enter the token number from your payment and attach a screenshot. An administrator checks it and approves or rejects the request, and your activity list shows the result with its date and reference.</p>
-                <p>This site is currently a demo build. Accounts and requests are saved in your own browser, and no real money is collected or moved here yet.</p>
+                <p>This site is currently a demo build. Accounts and requests are stored on the server, and no real money is collected or moved here yet.</p>
               </div>
             </Card>
           </Reveal>

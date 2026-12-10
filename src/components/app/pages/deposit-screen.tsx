@@ -6,14 +6,17 @@ import { btnGhost, btnHighlight, Eyebrow, Field, FormMessage, HeroCard, inputCla
 import { useUser } from "@/components/app/user-shell";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api/client";
-import { formatCedis, formatMoney } from "@/lib/wallet/format";
+import { formatMoney } from "@/lib/wallet/format";
 import { prepareScreenshot, type PreparedScreenshot } from "@/lib/wallet/image";
+import { liveMultiplier, PROMOTION_NOTE } from "@/lib/wallet/promotion";
 import type { WalletRequest } from "@/lib/wallet/types";
 
 export function DepositScreen() {
   const { data, member, refresh } = useUser();
   const packages = data.packages.filter((p) => p.active).sort((a, b) => a.amount - b.amount);
   const instructions = data.settings.paymentInstructions;
+  // The rate that applies to a new deposit, straight from the saved settings.
+  const rate = liveMultiplier(data.settings.depositMultiplier, data.settings.promotionEnabled);
 
   const [packageId, setPackageId] = useState("");
   const [token, setToken] = useState("");
@@ -24,6 +27,8 @@ export function DepositScreen() {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [done, setDone] = useState<WalletRequest | null>(null);
+  // The chosen package, or the first one, so the breakdown always has a figure.
+  const examplePackage = packages.find((p) => p.id === packageId) ?? packages[0];
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -79,6 +84,12 @@ export function DepositScreen() {
               <p className="mt-1 text-sm text-text-muted">
                 Reference <span className="font-mono font-semibold text-text">{done.ref}</span>. Status: pending.
               </p>
+              {done.bonus > 0 ? (
+                <p className="mt-2 text-sm text-text-muted">
+                  If it is approved your wallet gets {formatMoney(done.credit)}: {formatMoney(done.amount)} that you paid plus{" "}
+                  {formatMoney(done.bonus)} promotional bonus.
+                </p>
+              ) : null}
             </div>
           </div>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -134,15 +145,41 @@ export function DepositScreen() {
                     )}
                   >
                     <input type="radio" name="package" value={p.id} checked={packageId === p.id} onChange={() => setPackageId(p.id)} className="sr-only" />
-                    <span className="block text-[0.65rem] font-bold uppercase tracking-[0.2em] text-text-muted">Deposit amount</span>
+                    <span className="block text-[0.65rem] font-bold uppercase tracking-[0.2em] text-text-muted">You pay</span>
                     <span className="mt-1 block font-display text-2xl font-extrabold text-text">{formatMoney(p.amount)}</span>
-                    <span className="mt-1 block text-sm font-semibold text-secondary">{formatCedis(Math.round(p.amount))} wallet credit</span>
+                    <span className="mt-1 block text-sm font-semibold text-secondary">{formatMoney(p.amount * rate)} wallet credit</span>
+                    {rate > 1 ? (
+                      <span className="mt-1 block text-xs text-text-muted">
+                        {formatMoney(p.amount)} deposit + {formatMoney(p.amount * (rate - 1))} promotional bonus
+                      </span>
+                    ) : null}
                   </label>
                 ))}
               </div>
             )}
             <p className="mt-3 text-xs text-text-muted">Wallet credits are applied only after administrator verification.</p>
           </fieldset>
+
+          {rate > 1 && examplePackage ? (
+            <div className="rounded-2xl border border-primary/40 bg-primary/5 p-4">
+              <p className="text-sm font-bold text-text">{rate}× deposit promotion</p>
+              <dl className="mt-3 space-y-1.5 text-sm">
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt className="text-text-muted">Original deposit</dt>
+                  <dd className="font-semibold text-text">{formatMoney(examplePackage.amount)}</dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt className="text-text-muted">Promotional bonus</dt>
+                  <dd className="font-semibold text-secondary">{formatMoney(examplePackage.amount * (rate - 1))}</dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-3 border-t border-border pt-1.5">
+                  <dt className="font-semibold text-text">Total wallet credit</dt>
+                  <dd className="font-display text-lg font-extrabold text-text">{formatMoney(examplePackage.amount * rate)}</dd>
+                </div>
+              </dl>
+              <p className="mt-3 text-xs leading-5 text-text-muted">{PROMOTION_NOTE}</p>
+            </div>
+          ) : null}
 
           <Field label="Token number" icon={FileText} htmlFor="token" hint="The 12-character token or transaction number from your payment.">
             <input

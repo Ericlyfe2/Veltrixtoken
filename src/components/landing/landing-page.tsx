@@ -109,7 +109,7 @@ export function LandingPage() {
             <Link href="/auth/login" className="hover:text-primary">Member sign in</Link>
           </nav>
           <p className="max-w-2xl text-xs leading-5">
-            Demo build: accounts, requests and balances are stored in this browser only, and the site does not collect or move real money yet.
+            Demo build: accounts, requests and balances are stored on our servers, but the site does not collect or move real money yet.
           </p>
           <p className="text-xs">© {new Date().getFullYear()} Veltrixtoken</p>
         </div>

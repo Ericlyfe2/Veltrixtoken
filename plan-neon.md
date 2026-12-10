@@ -1,6 +1,6 @@
 # Plan: move Veltrixtoken off browser storage onto Neon
 
-Status: **plan only, nothing built yet.** Date: 2026-12-09.
+Status: **built and applied on 2026-12-09.** Date: 2026-12-09. Kept as the design record; the app now runs on this setup (see `session.md`).
 
 This plan replaces the demo data layer (`src/lib/wallet/store.ts`, `localStorage["vt-demo-db-v1"]`) and the demo admin passcode with a real server backend on **Neon**:
 

@@ -28,10 +28,14 @@ export interface WalletRequest {
   memberId: string;
   type: RequestType;
   status: RequestStatus;
-  /** Amount paid (deposit) or withdrawn (withdrawal), in pesewas. */
+  /** Money the member paid (deposit) or withdrew (withdrawal), in pesewas. */
   amount: number;
-  /** Wallet credit a deposit adds once approved, in pesewas. Always equal to `amount`. */
+  /** Wallet credit a deposit adds once approved: `amount` + `bonus`, in pesewas. */
   credit: number;
+  /** Promotional part of `credit`, funded by Veltrixtoken, in pesewas. */
+  bonus: number;
+  /** The promotion rate saved on this request when it was created. 1 means no bonus. */
+  multiplier: number;
   /** Phone used for payment (deposit) or payout (withdrawal). */
   phone: string;
   tokenNumber?: string;
@@ -66,6 +70,10 @@ export interface Settings {
   paymentInstructions: string;
   /** Digits only, with country code. Empty hides the WhatsApp button. */
   whatsappNumber: string;
+  /** Deposit credit rate: 1 gives no bonus, 10 gives ten times the amount paid. */
+  depositMultiplier: number;
+  /** When false, every new deposit is credited 1 to 1 whatever the multiplier is. */
+  promotionEnabled: boolean;
 }
 
 /** Everything the member screens need, from GET /api/me. */
@@ -78,12 +86,20 @@ export interface AppData {
 }
 
 /** Everything the admin dashboard needs, from GET /api/admin/overview. */
+export interface PromotionTotals {
+  /** Bonus already credited on approved deposits, in pesewas. */
+  bonusPaid: number;
+  /** Bonus promised on deposits that are still pending, in pesewas. */
+  bonusPending: number;
+}
+
 export interface AdminData {
   members: Member[];
   requests: WalletRequest[];
   packages: DepositPackage[];
   tickets: Ticket[];
   settings: Settings;
+  promotionTotals: PromotionTotals;
 }
 
 export type Result<T = void> = { ok: true; value: T } | { ok: false; error: string; status?: number };

@@ -19,7 +19,9 @@ export async function activePackages() {
 }
 
 export async function readSettings() {
-  const row = await queryOne<SettingsRow>("select payment_instructions, whatsapp_number from settings where id = true");
+  const row = await queryOne<SettingsRow>(
+    "select payment_instructions, whatsapp_number, deposit_multiplier, promotion_enabled from settings where id = true",
+  );
   return toSettings(row);
 }
 
@@ -42,7 +44,7 @@ export async function memberData(member: MemberRow): Promise<AppData> {
 
 /** Everything the admin dashboard needs. */
 export async function adminData(): Promise<AdminData> {
-  const [members, requests, packages, tickets, settings] = await Promise.all([
+  const [members, requests, packages, tickets, settings, totals] = await Promise.all([
     query<MemberRow>("select * from members order by created_at desc"),
     query<RequestRow>("select * from requests order by created_at desc limit 200"),
     query<PackageRow>("select id, amount, active from packages order by amount asc"),
@@ -52,6 +54,11 @@ export async function adminData(): Promise<AdminData> {
         order by t.created_at desc limit 200`,
     ),
     readSettings(),
+    queryOne<{ bonus_paid: string; bonus_pending: string }>(
+      `select coalesce(sum(bonus) filter (where type = 'deposit' and status = 'approved'), 0)::text as bonus_paid,
+              coalesce(sum(bonus) filter (where type = 'deposit' and status = 'pending'), 0)::text as bonus_pending
+         from requests`,
+    ),
   ]);
   return {
     members: members.map(toMember),
@@ -59,5 +66,9 @@ export async function adminData(): Promise<AdminData> {
     packages: packages.map(toPackage),
     tickets: tickets.map(toTicket),
     settings,
+    promotionTotals: {
+      bonusPaid: Number(totals?.bonus_paid ?? 0),
+      bonusPending: Number(totals?.bonus_pending ?? 0),
+    },
   };
 }

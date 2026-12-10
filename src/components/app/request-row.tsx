@@ -22,7 +22,14 @@ export function RequestRow({ request }: { request: WalletRequest }) {
             <p className="text-xs text-text-muted">{formatDateTime(request.createdAt)}</p>
           </div>
           {deposit && request.status === "pending" ? <p className="mt-2 text-xs text-text-muted">Waiting for administrator verification.</p> : null}
-          {deposit && request.status === "approved" ? <p className="mt-2 text-xs font-semibold text-emerald-500">{formatMoney(request.credit)} added to your wallet.</p> : null}
+          {deposit && request.status === "approved" ? (
+            <p className="mt-2 text-xs font-semibold text-emerald-500">
+              {formatMoney(request.credit)} added to your wallet
+              {request.bonus > 0
+                ? ` (${formatMoney(request.amount)} you paid plus ${formatMoney(request.bonus)} promotional bonus).`
+                : "."}
+            </p>
+          ) : null}
           {!deposit && request.status === "pending" ? <p className="mt-2 text-xs text-text-muted">Amount is held until the request is decided. Payout to {request.phone}.</p> : null}
           {!deposit && request.status === "rejected" ? <p className="mt-2 text-xs font-semibold text-text-muted">The held amount was returned to your wallet.</p> : null}
           {request.note ? <p className="mt-2 rounded-lg bg-surface-soft px-3 py-2 text-xs text-text-muted">Note from administrator: {request.note}</p> : null}

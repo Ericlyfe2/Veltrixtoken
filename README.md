@@ -2,14 +2,14 @@
 
 Mobile-first token wallet demo built with Next.js App Router, TypeScript, and Tailwind CSS.
 
-Members register, choose a deposit package, submit payment proof (token number, secret code, phone and screenshot), request withdrawals, follow their activity and contact support. An administrator reviews requests at `/admin`. **Wallet credit always equals the amount paid (1 to 1).**
+Members register, choose a deposit package, submit payment proof (token number, secret code, phone and screenshot), request withdrawals, follow their activity and contact support. An administrator reviews requests at `/admin`. **A deposit credits the wallet 10 times the amount paid: the paid amount plus a 9x promotional bonus.** Each request keeps the amount paid and the bonus in separate columns, and the database checks the arithmetic. An administrator can change the rate or switch the promotion off under "Packages & settings", and every rate change goes to the audit log.
 
 ## Backend on Neon
 Accounts, balances, requests, tickets and settings live in a Postgres database on Neon. Sign-in is email and password through Neon Auth (Managed Better Auth), and payment screenshots are stored in a private Neon Object Storage bucket and read through short-lived signed URLs. Nothing about a wallet is kept in the browser.
 
 - `neon.ts` declares the services for every branch (Auth on, bucket `deposit-screenshots` private). Apply it with `neon deploy`.
-- `db/migrations/0001_init.sql` is the schema: tables, the 1-to-1 credit constraint, and the SQL functions that move balances. Apply it with `node scripts/db-migrate.mjs`.
-- `scripts/e2e.mjs` checks the whole flow against a running server (sign-up, deposit, screenshot, approve, withdrawal, refund). Run `npm start` in one terminal, then `node scripts/e2e.mjs`.
+- `db/migrations/0001_init.sql` is the schema: tables, constraints and the SQL functions that move balances. `db/migrations/0002_promotion.sql` adds the promotion columns and replaces the old 1-to-1 credit check with `credit = amount + bonus`. Apply both with `node scripts/db-migrate.mjs`.
+- `scripts/e2e.mjs` checks the whole flow against a running server (sign-up, the 10x calculation for seven amounts, duplicate and concurrent approvals, a rejected deposit, the promotion switched off, screenshot, withdrawal, refund). Run `npm start` in one terminal, then `node scripts/e2e.mjs`.
 
 Admin access is a database role, not a passcode. Promote an account with:
 
@@ -19,7 +19,7 @@ update members set role = 'admin' where email = 'owner@example.com';
 
 Then sign in and open `/admin`. Members get a 404 there.
 
-First-time setup: sign in as the admin, then add the payment instructions and (optionally) the WhatsApp number under "Packages & settings". No real money is collected or moved.
+First-time setup: sign in as the admin, then add the payment instructions and (optionally) the WhatsApp number under "Packages & settings". The deposit rate is set on the same tab. No real money is collected or moved.
 
 ## Screens
 - `/` landing page, `/auth/register`, `/auth/login`
