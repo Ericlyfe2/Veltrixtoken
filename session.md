@@ -1004,3 +1004,67 @@ Newest entries go at the bottom.
 **Done:** Added this entry, committed it and pushed `main`.
 
 **Left open:** The live site stays on its last successful build until the variables are set in the Vercel project (`NEON_AUTH_COOKIE_SECRET`, `NEON_AUTH_BASE_URL`, `DATABASE_URL`, the `AWS_*` storage variables, `NEXT_PUBLIC_SITE_URL`, and `SCREENSHOT_BUCKET` if the default is not wanted), the site's address is added with `neon neon-auth domain add`, and it is redeployed. The push of this entry starts another Vercel build, which is expected to fail the same way.
+
+### 2026-12-11: Question about the AWS_* variables
+
+**Request:** "why do i need AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_ENDPOINT_URL_S3 and AWS_REGION".
+
+**Found:** `src/lib/server/storage.ts` stores deposit payment screenshots in Neon Object Storage, which uses the S3 protocol; the `AWS_` names come from that protocol and no Amazon account is involved. Without them `POST /api/deposits` cannot upload the screenshot, deletes the new request and returns an error, and the admin cannot view screenshots. `AWS_REGION` falls back to `us-east-1`. The S3 client is created only when first used, so these variables are not what stops the Vercel build.
+
+**Done:** Answered, and added this entry. No code changed.
+
+**Left open:** This entry is not committed.
+
+### 2026-12-11: How to get the Vercel variables
+
+**Request:** "give the step by step process to get all this" (the cookie secret, Neon Auth URL, database URL and `AWS_*` variables).
+
+**Found:** All seven are already present in `.env.local` (checked by name only; no value was printed). The cookie secret is long enough. The code and `0002_promotion.sql` still set deposit credit to 10 times the amount paid, on by default and withdrawable. The current value in the database was not checked.
+
+**Done:** Told the owner where the values are. Did not give go-live steps while the multiplier is in place, and offered to restore 1-to-1 credit first. No code changed.
+
+**Left open:** The multiplier, the old test accounts and the Vercel deployment. This and the previous entry are not committed.
+
+### 2026-12-11: Local environment file pasted into the chat
+
+**Request:** "this is it", with the contents of `.env.local` pasted.
+
+**Done:** Did not use, copy or record any of the values. Advised replacing the database password, the storage secret and the cookie secret, with the commands (checked against the installed `neon` CLI help). Did not add anything to Vercel: go-live steps still wait on the 10x deposit multiplier. No code changed.
+
+**Left open:** The owner has not yet replaced the secrets. This and the previous two entries are not committed.
+
+### 2026-12-11: What to do next after replacing the secrets
+
+**Request:** "i am done doing all this so what should do next show me step by step".
+
+**Done:** Gave the order: check the new secrets locally (database through the admin health page; the storage key only by uploading and viewing a test screenshot, because the health page only checks that the variables are filled in), then restore 1-to-1 deposit credit, then deploy. The new values were not tested here. No code changed.
+
+**Left open:** The 10x multiplier is still in the code and the deployment waits on it. Old test accounts, and the uncommitted notes from the last four requests.
+
+### 2026-12-11: 404 on the live admin sign-in page
+
+**Request:** A screenshot of "Page not found" at `https://veltrixtoken-tau.vercel.app/admin/login`.
+
+**Found:** Expected for the old build. `51e5c474`, the last successful deployment noted earlier, has `/admin` but no `/admin/login`. The Vercel status of the current commit `1adb2894` is still "failure"; its log was not read this time.
+
+**Done:** Explained, and pointed to the local address `http://localhost:3000/admin/login`. No code changed.
+
+**Left open:** The deployment waits on removing the 10x multiplier. These notes are not committed.
+
+### 2026-12-11: Request to push the local admin console to the live site
+
+**Request:** A screenshot of the admin overview on `localhost:3000` with "push this into the live site".
+
+**Found:** The console's code is already on GitHub; the live site is behind because the Vercel build fails. The screenshot shows three members with empty wallets and no approved or pending deposits or withdrawals.
+
+**Done:** Declined to deploy while deposits are credited at 10 times the amount paid, and offered to restore 1-to-1 credit and then deploy. No code changed, nothing pushed.
+
+**Left open:** The owner's decision on the multiplier. These notes are not committed.
+
+### 2026-12-11: Commit and push session log
+
+**Request:** "commit and push all".
+
+**Done:** Added this entry, staged `session.md`, committed and pushed `main` to `origin`.
+
+**Left open:** The 10x deposit multiplier is still in code/settings and Vercel is still not deploying until that is resolved and the required env/domain setup is done.
