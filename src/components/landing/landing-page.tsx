@@ -3,6 +3,7 @@ import { ArrowRight, FileCheck2, History, LifeBuoy, Lock, ReceiptText, ShieldChe
 import { BrandLogo, Emblem } from "@/components/app/brand";
 import { Eyebrow, Panel } from "@/components/app/ui";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import type { SiteContent } from "@/lib/admin/types";
 
 const chips = [
   { icon: ShieldCheck, label: "Password and secret code sign-in" },
@@ -11,15 +12,20 @@ const chips = [
 ];
 
 const steps = [
-  { icon: Wallet, title: "Choose a package", text: "Pick a deposit amount. Your wallet credit equals what you pay, one for one." },
+  { icon: Wallet, title: "Choose a package", text: "Pick a deposit amount. The wallet credit you will receive is shown before you pay." },
   { icon: UploadCloud, title: "Submit your proof", text: "Enter the token number from your payment and attach a screenshot." },
   { icon: FileCheck2, title: "Wait for verification", text: "An administrator checks the payment. Credit is added only after approval." },
   { icon: ReceiptText, title: "Track everything", text: "Every deposit and withdrawal stays in your activity list with its status." },
 ];
 
-export function LandingPage() {
+export function LandingPage({ content }: { content: SiteContent }) {
   return (
     <div className="min-h-screen bg-background">
+      {content.announcement ? (
+        <p role="status" className="border-b border-primary-deep/40 bg-primary px-4 py-2 text-center text-xs font-semibold text-white">
+          {content.announcement}
+        </p>
+      ) : null}
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/85 backdrop-blur-xl">
         <div className="mx-auto flex h-[4.5rem] w-full max-w-5xl items-center justify-between gap-3 px-4">
           <BrandLogo subtitle="Digital wallet experience" />
@@ -40,12 +46,17 @@ export function LandingPage() {
           <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-40 h-[28rem] w-[28rem] -translate-x-1/2 rounded-full bg-primary/20 blur-[110px]" />
           <div className="relative mx-auto grid w-full max-w-5xl gap-10 px-4 pb-16 pt-12 md:grid-cols-2 md:items-center md:pt-20">
             <div>
-              <Eyebrow>Premium wallet workspace</Eyebrow>
+              <Eyebrow>{content.heroSubheading || "Premium wallet workspace"}</Eyebrow>
               <h1 className="mt-6 font-display text-5xl font-extrabold leading-[1.05] tracking-tight text-text sm:text-6xl">
-                Your money activity. <span className="text-secondary">Beautifully organized.</span>
+                {content.heroHeadline || (
+                  <>
+                    Your money activity. <span className="text-secondary">Beautifully organized.</span>
+                  </>
+                )}
               </h1>
               <p className="mt-6 max-w-md text-base leading-7 text-text-muted">
-                Veltrixtoken brings wallet requests, transaction updates and direct support into one clear, responsive experience designed for every screen.
+                {content.heroDescription ||
+                  "Veltrixtoken brings wallet requests, transaction updates and direct support into one clear, responsive experience designed for every screen."}
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:max-w-sm">
                 <Link href="/auth/register" className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-4 text-base font-bold text-white shadow-[0_12px_30px_rgba(181,18,27,0.4)] transition hover:bg-primary-deep">
@@ -107,9 +118,12 @@ export function LandingPage() {
             <Link href="/faq" className="hover:text-primary">FAQ</Link>
             <Link href="/contact" className="hover:text-primary">Contact</Link>
             <Link href="/auth/login" className="hover:text-primary">Member sign in</Link>
+            {content.supportEmail ? (
+              <a href={`mailto:${content.supportEmail}`} className="hover:text-primary">{content.supportEmail}</a>
+            ) : null}
           </nav>
           <p className="max-w-2xl text-xs leading-5">
-            Demo build: accounts, requests and balances are stored on our servers, but the site does not collect or move real money yet.
+            {content.footerText || "Demo build: accounts, requests and balances are stored on our servers, but the site does not collect or move real money yet."}
           </p>
           <p className="text-xs">© {new Date().getFullYear()} Veltrixtoken</p>
         </div>

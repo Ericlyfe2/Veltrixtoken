@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { AdminScreen } from "@/components/app/admin/admin-screen";
+import { AdminShell } from "@/components/app/admin/admin-shell";
 
 export const metadata: Metadata = {
   title: "Admin",
-  description: "Review deposit and withdrawal requests.",
+  description: "Manage members, wallets, deposits and withdrawals.",
   robots: { index: false, follow: false },
 };
 
 export default function AdminPage() {
-  return <AdminScreen />;
+  return <AdminShell />;
 }

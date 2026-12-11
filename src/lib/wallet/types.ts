@@ -19,6 +19,13 @@ export interface Member {
   createdAt: string;
   /** Updates decided after this time show as unread in the bell menu. */
   notifReadAt: string | null;
+  /** "suspended" accounts keep their history but cannot send new requests. */
+  status: "active" | "suspended";
+  canDeposit: boolean;
+  canWithdraw: boolean;
+  /** True after the administrator signs in with the first password. */
+  mustChangePassword: boolean;
+  lastLoginAt: string | null;
 }
 
 export interface WalletRequest {
@@ -52,6 +59,10 @@ export interface DepositPackage {
   /** Amount to pay, in pesewas. */
   amount: number;
   active: boolean;
+  /** Optional label set by the administrator, e.g. "Starter". */
+  name?: string;
+  /** Smaller numbers show first. */
+  sortOrder?: number;
 }
 
 export interface Ticket {
@@ -63,6 +74,10 @@ export interface Ticket {
   subject: string;
   message: string;
   createdAt: string;
+  /** Set by the administrator. The member sees the reply on the Support page. */
+  status?: "open" | "in_progress" | "awaiting_response" | "resolved" | "closed";
+  adminReply?: string;
+  repliedAt?: string;
 }
 
 export interface Settings {
@@ -74,6 +89,15 @@ export interface Settings {
   depositMultiplier: number;
   /** When false, every new deposit is credited 1 to 1 whatever the multiplier is. */
   promotionEnabled: boolean;
+  /** Reply-to address shown on the Support page. */
+  supportEmail: string;
+  /** Smallest and largest withdrawal, in pesewas. */
+  withdrawMin: number;
+  withdrawMax: number;
+  maintenanceMode: boolean;
+  maintenanceMessage: string;
+  /** One-line notice shown on the member home screen. Empty hides it. */
+  announcement: string;
 }
 
 /** Everything the member screens need, from GET /api/me. */
@@ -83,6 +107,19 @@ export interface AppData {
   settings: Settings;
   requests: WalletRequest[];
   tickets: Ticket[];
+  /** Payment accounts the administrator made active. Empty means pay by support. */
+  paymentMethods?: {
+    id: string;
+    name: string;
+    network: string;
+    recipientName: string;
+    recipientPhone: string;
+    accountRef: string;
+    instructions: string;
+    supportContact: string;
+    confirmationMessage: string;
+    warningMessage: string;
+  }[];
 }
 
 /** Everything the admin dashboard needs, from GET /api/admin/overview. */

@@ -15,6 +15,7 @@ export function DepositScreen() {
   const { data, member, refresh } = useUser();
   const packages = data.packages.filter((p) => p.active).sort((a, b) => a.amount - b.amount);
   const instructions = data.settings.paymentInstructions;
+  const methods = data.paymentMethods ?? [];
   // The rate that applies to a new deposit, straight from the saved settings.
   const rate = liveMultiplier(data.settings.depositMultiplier, data.settings.promotionEnabled);
 
@@ -125,8 +126,30 @@ export function DepositScreen() {
           <p className="text-xs font-bold uppercase tracking-widest text-text-muted">How to pay</p>
           {instructions ? (
             <p className="mt-2 whitespace-pre-line leading-6 text-text">{instructions}</p>
-          ) : (
+          ) : null}
+          {methods.length > 0 ? (
+            <ul className="mt-3 space-y-2">
+              {methods.map((m) => (
+                <li key={m.id} className="rounded-xl border border-border px-3 py-2">
+                  <p className="font-semibold text-text">
+                    {m.name}
+                    {m.network ? <span className="text-text-muted"> · {m.network}</span> : null}
+                  </p>
+                  {m.recipientName ? <p className="text-text-muted">{m.recipientName}</p> : null}
+                  {m.recipientPhone ? <p className="font-mono text-text">{m.recipientPhone}</p> : null}
+                  {m.accountRef ? <p className="text-xs text-text-muted">Payment reference: {m.accountRef}</p> : null}
+                  {m.instructions ? <p className="mt-1 whitespace-pre-line text-xs text-text-muted">{m.instructions}</p> : null}
+                  {m.warningMessage ? <p className="mt-2 rounded-lg bg-amber-500/10 px-2 py-1 text-xs font-semibold text-amber-600 dark:text-amber-400">{m.warningMessage}</p> : null}
+                  {m.confirmationMessage ? <p className="mt-1 whitespace-pre-line text-xs text-text-muted">{m.confirmationMessage}</p> : null}
+                  {m.supportContact ? <p className="mt-1 text-xs text-text-muted">Payment help: {m.supportContact}</p> : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {!instructions && methods.length === 0 ? (
             <p className="mt-2 leading-6 text-text-muted">Payment details have not been added yet. Ask support how to pay before you send any money.</p>
+          ) : (
+            <p className="mt-3 text-xs text-text-muted">Check the account details here before you send money. Only pay the amount shown for the package you pick.</p>
           )}
         </div>
 

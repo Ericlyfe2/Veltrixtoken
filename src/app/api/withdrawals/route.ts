@@ -4,6 +4,7 @@ import { toRequest, type RequestRow } from "@/lib/server/mappers";
 import { verifyPin } from "@/lib/server/pin";
 import { countRecent, recordEvent } from "@/lib/server/limits";
 import { normalizePhone, validatePin } from "@/lib/wallet/validate";
+import { readSettings } from "@/lib/server/data";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,10 @@ const NETWORKS = ["MTN Mobile Money", "Telecel Cash", "AirtelTigo Money"];
 export async function POST(request: Request) {
   return route(async () => {
     const member = await requireMember();
+    if ((await readSettings()).maintenanceMode) throw new ApiError("Withdrawals are paused for maintenance. Try again later.", 503);
+
+    if (member.status === "suspended") throw new ApiError("This account is suspended. Contact support.", 403);
+    if (member.can_withdraw === false) throw new ApiError("Withdrawals are turned off for this account. Contact support.", 403);
 
     if ((await countRecent(`pin:${member.id}`, 15)) >= 5) {
       throw new ApiError("Too many wrong secret codes. Wait 15 minutes and try again.", 429);
@@ -29,6 +34,11 @@ export async function POST(request: Request) {
     }
     if (!phone) throw new ApiError("Enter the 10-digit phone number for the payout.");
     if (!NETWORKS.includes(network)) throw new ApiError("Choose a payout network.");
+
+    // The administrator sets the smallest and largest withdrawal in Settings.
+    const settings = await readSettings();
+    if (amount < settings.withdrawMin) throw new ApiError(`The smallest withdrawal is ${(settings.withdrawMin / 100).toFixed(2)} cedis.`);
+    if (amount > settings.withdrawMax) throw new ApiError(`The largest withdrawal is ${(settings.withdrawMax / 100).toFixed(2)} cedis.`);
     const pinError = validatePin(pin);
     if (pinError) throw new ApiError(pinError);
 

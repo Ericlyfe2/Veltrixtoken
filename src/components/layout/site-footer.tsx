@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { BrandLogo } from "@/components/app/brand";
+import { readSiteContent } from "@/lib/server/content";
 import { siteConfig } from "@/lib/site";
 
-export function SiteFooter() {
+export async function SiteFooter() {
+  const content = await readSiteContent();
+  const supportEmail = content.supportEmail || siteConfig.email;
   return (
     <footer className="border-t border-border bg-surface-muted">
       <div className="container-shell grid gap-10 py-14 md:grid-cols-2 lg:grid-cols-4">
@@ -31,7 +34,7 @@ export function SiteFooter() {
         <div>
           <h3 className="text-sm font-semibold uppercase tracking-[0.16em] text-text">Contact</h3>
           <ul className="mt-4 space-y-3 text-sm text-text-muted">
-            <li>{siteConfig.email}</li>
+            <li><a href={`mailto:${supportEmail}`} className="hover:text-primary">{supportEmail}</a></li>
             <li>Demo project</li>
           </ul>
         </div>
@@ -39,7 +42,7 @@ export function SiteFooter() {
       <div className="border-t border-border">
         <div className="container-shell flex flex-col gap-2 py-5 text-sm text-text-muted sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} Veltrixtoken. All rights reserved.</p>
-          <p>Demo build: no real money is collected or moved on this site yet.</p>
+          <p>{content.footerText || "Demo build: no real money is collected or moved on this site yet."}</p>
         </div>
       </div>
     </footer>

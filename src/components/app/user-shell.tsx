@@ -119,6 +119,14 @@ export function UserShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
+        {data.settings.announcement ? (
+          <div className="relative mx-auto w-full max-w-2xl px-4 pt-4">
+            <p role="status" className="rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-sm font-medium text-text">
+              {data.settings.announcement}
+            </p>
+          </div>
+        ) : null}
+
         <main className="relative mx-auto w-full max-w-2xl space-y-4 px-4 pb-36 pt-5">{children}</main>
 
         {whatsapp ? (

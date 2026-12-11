@@ -17,6 +17,11 @@ const MAX_DEPOSITS_PER_HOUR = 10;
 export async function POST(request: Request) {
   return route(async () => {
     const member = await requireMember();
+    if ((await readSettings()).maintenanceMode) throw new ApiError("Deposits are paused for maintenance. Try again later.", 503);
+
+    // An administrator can stop one account from paying in, without deleting anything.
+    if (member.status === "suspended") throw new ApiError("This account is suspended. Contact support.", 403);
+    if (member.can_deposit === false) throw new ApiError("Deposits are turned off for this account. Contact support.", 403);
 
     if ((await countRecent(`pin:${member.id}`, 15)) >= 5) {
       throw new ApiError("Too many wrong secret codes. Wait 15 minutes and try again.", 429);

@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { ChevronDown, MessageCircle } from "lucide-react";
+import { ChevronDown, Mail, MessageCircle } from "lucide-react";
 import { btnHighlight, Eyebrow, Field, FormMessage, HeroCard, inputClass, Panel } from "@/components/app/ui";
 import { useUser } from "@/components/app/user-shell";
 import { cn } from "@/lib/utils";
@@ -9,7 +9,7 @@ import { formatDateTime } from "@/lib/wallet/format";
 
 const FAQS = [
   { q: "When is my wallet credit added?", a: "After an administrator checks your payment and approves the deposit. Until then the request shows as Pending in Activity." },
-  { q: "How much credit do I get?", a: "Exactly what you pay. A GH₵ 250 package adds GH₵ 250.00 of wallet credit once it is approved." },
+  { q: "How much credit do I get?", a: "The Deposit page shows exactly how much wallet credit each package gives before you pay. Credit is added only after an administrator approves the payment." },
   { q: "What is the token number?", a: "The 12-character token or transaction number from your payment. It must be exactly 12 letters or digits and can only be used for one deposit." },
   { q: "Why was my deposit rejected?", a: "Usually the screenshot is unclear, or the amount or token number does not match the payment. The administrator may leave a note on the request. You can submit a new deposit." },
   { q: "What happens when I request a withdrawal?", a: "The amount is held straight away. If the request is approved it is paid out to the phone number you gave. If it is rejected, the amount returns to your wallet." },
@@ -24,6 +24,7 @@ export function SupportScreen() {
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const whatsapp = data.settings.whatsappNumber;
+  const supportEmail = data.settings.supportEmail;
   const tickets = data.tickets;
 
   async function onSubmit(e: React.FormEvent) {
@@ -60,6 +61,21 @@ export function SupportScreen() {
           <span>
             <span className="block font-bold text-text">Chat on WhatsApp</span>
             <span className="block text-sm text-text-muted">Opens a conversation with support.</span>
+          </span>
+        </a>
+      ) : null}
+
+      {supportEmail ? (
+        <a
+          href={`mailto:${supportEmail}`}
+          className="flex items-center gap-4 rounded-3xl border border-border bg-surface p-5 transition hover:border-primary/40"
+        >
+          <span className="grid h-12 w-12 place-items-center rounded-full bg-primary/10 text-primary">
+            <Mail size={22} aria-hidden="true" />
+          </span>
+          <span>
+            <span className="block font-bold text-text">Email support</span>
+            <span className="block text-sm text-text-muted">{supportEmail}</span>
           </span>
         </a>
       ) : null}
@@ -110,7 +126,14 @@ export function SupportScreen() {
               <li key={t.id} className="rounded-2xl border border-border bg-background p-4">
                 <p className="font-semibold text-text">{t.subject}</p>
                 <p className="mt-1 whitespace-pre-line text-sm text-text-muted">{t.message}</p>
-                <p className="mt-2 text-xs text-text-muted">{formatDateTime(t.createdAt)}</p>
+                {t.adminReply ? (
+                  <div className="mt-3 rounded-xl border border-primary/30 bg-primary/10 p-3">
+                    <p className="text-[0.65rem] font-bold uppercase tracking-wide text-secondary">Support replied</p>
+                    <p className="mt-1 whitespace-pre-line text-sm text-text">{t.adminReply}</p>
+                    {t.repliedAt ? <p className="mt-1 text-xs text-text-muted">{formatDateTime(t.repliedAt)}</p> : null}
+                  </div>
+                ) : null}
+                <p className="mt-2 text-xs capitalize text-text-muted">{(t.status ?? "open").replace(/_/g, " ")} · {formatDateTime(t.createdAt)}</p>
               </li>
             ))}
           </ul>

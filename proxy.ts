@@ -1,8 +1,9 @@
 import { auth } from "@/lib/server/auth";
 
 /**
- * Sends signed-out visitors to sign in before the member and admin pages render.
- * API routes check the session themselves and answer with 401 or 404.
+ * Sends signed-out visitors to sign in before the member pages render.
+ * The admin console is not listed: it sends visitors to its own /admin/login, and
+ * every admin API route checks the session on the server.
  */
 export default auth.middleware({
   loginUrl: "/auth/login",
@@ -10,5 +11,5 @@ export default auth.middleware({
 });
 
 export const config = {
-  matcher: ["/user/:path*", "/admin"],
+  matcher: ["/user/:path*"],
 };

@@ -15,6 +15,12 @@ export interface MemberRow {
   role: "member" | "admin";
   notif_read_at: Date | null;
   created_at: Date;
+  status?: "active" | "suspended";
+  can_deposit?: boolean;
+  can_withdraw?: boolean;
+  admin_note?: string;
+  must_change_password?: boolean;
+  last_login_at?: Date | null;
 }
 
 export interface RequestRow {
@@ -41,6 +47,8 @@ export interface PackageRow {
   id: string;
   amount: number;
   active: boolean;
+  name?: string;
+  sort_order?: number;
 }
 
 export interface TicketRow {
@@ -51,6 +59,9 @@ export interface TicketRow {
   created_at: Date;
   member_name?: string | null;
   member_phone?: string | null;
+  status?: string;
+  admin_reply?: string;
+  replied_at?: Date | null;
 }
 
 export interface SettingsRow {
@@ -58,6 +69,12 @@ export interface SettingsRow {
   whatsapp_number: string;
   deposit_multiplier: number;
   promotion_enabled: boolean;
+  support_email?: string;
+  withdraw_min?: number;
+  withdraw_max?: number;
+  maintenance_mode?: boolean;
+  maintenance_message?: string;
+  announcement?: string;
 }
 
 const iso = (value: Date | null | undefined): string | undefined => (value ? new Date(value).toISOString() : undefined);
@@ -73,6 +90,11 @@ export function toMember(row: MemberRow): Member {
     role: row.role,
     createdAt: new Date(row.created_at).toISOString(),
     notifReadAt: row.notif_read_at ? new Date(row.notif_read_at).toISOString() : null,
+    status: row.status ?? "active",
+    canDeposit: row.can_deposit ?? true,
+    canWithdraw: row.can_withdraw ?? true,
+    mustChangePassword: row.must_change_password ?? false,
+    lastLoginAt: row.last_login_at ? new Date(row.last_login_at).toISOString() : null,
   };
 }
 
@@ -98,7 +120,7 @@ export function toRequest(row: RequestRow): WalletRequest {
 }
 
 export function toPackage(row: PackageRow): DepositPackage {
-  return { id: row.id, amount: row.amount, active: row.active };
+  return { id: row.id, amount: row.amount, active: row.active, name: row.name ?? "", sortOrder: row.sort_order ?? 0 };
 }
 
 export function toTicket(row: TicketRow): Ticket {
@@ -110,6 +132,9 @@ export function toTicket(row: TicketRow): Ticket {
     subject: row.subject,
     message: row.message,
     createdAt: new Date(row.created_at).toISOString(),
+    status: (row.status as Ticket["status"]) ?? "open",
+    adminReply: row.admin_reply || undefined,
+    repliedAt: iso(row.replied_at),
   };
 }
 
@@ -119,5 +144,11 @@ export function toSettings(row: SettingsRow | null): Settings {
     whatsappNumber: row?.whatsapp_number ?? "",
     depositMultiplier: clampMultiplier(row?.deposit_multiplier ?? DEPOSIT_CREDIT_MULTIPLIER),
     promotionEnabled: row?.promotion_enabled ?? true,
+    supportEmail: row?.support_email ?? "",
+    withdrawMin: row?.withdraw_min ?? 1000,
+    withdrawMax: row?.withdraw_max ?? 1_000_000,
+    maintenanceMode: row?.maintenance_mode ?? false,
+    maintenanceMessage: row?.maintenance_message ?? "",
+    announcement: row?.announcement ?? "",
   };
 }

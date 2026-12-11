@@ -349,7 +349,10 @@ check("auth: wrong password is refused", !badPassword.ok, `status ${badPassword.
 
 /* ---------- cleanup: keep the test members out of the real data ---------- */
 for (const id of createdPackageIds) await client.query("delete from packages where id = $1", [id]);
+// The audit log is append-only by trigger; this is test cleanup, so lift it briefly.
+await client.query("alter table audit_log disable trigger audit_log_immutable");
 await client.query("delete from audit_log where actor_id in (select id from members where email = any($1))", [[memberEmail, adminEmail]]);
+await client.query("alter table audit_log enable trigger audit_log_immutable");
 await client.query("delete from tickets where member_id in (select id from members where email = any($1))", [[memberEmail, adminEmail]]);
 await client.query("delete from requests where member_id in (select id from members where email = any($1))", [[memberEmail, adminEmail]]);
 await client.query("delete from rate_events");

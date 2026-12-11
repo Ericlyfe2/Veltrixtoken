@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { sessionUser, memberRow } from "./session";
 import type { MemberRow } from "./mappers";
 
@@ -34,10 +35,36 @@ export async function requireMember(): Promise<MemberRow> {
   return member;
 }
 
-/** Non-admins get 404, so the admin area does not advertise itself. */
-export async function requireAdmin(): Promise<MemberRow> {
+/**
+ * A browser always sends Origin on a cross-site write, so a mismatch means another
+ * site is trying to use the administrator's cookie. Scripts send no Origin.
+ */
+async function refuseCrossSite(): Promise<void> {
+  const list = await headers();
+  const origin = list.get("origin");
+  if (!origin) return;
+  const host = list.get("x-forwarded-host") ?? list.get("host");
+  let originHost = "";
+  try {
+    originHost = new URL(origin).host;
+  } catch {
+    /* "null" or garbage: treated as cross-site */
+  }
+  if (!host || originHost !== host) throw new ApiError("This request came from another site.", 403);
+}
+
+/**
+ * Non-admins get 404, so the admin area does not advertise itself.
+ * An administrator who still has the setup password can only read the session,
+ * change the password and sign out.
+ */
+export async function requireAdmin(options: { allowPasswordPending?: boolean } = {}): Promise<MemberRow> {
   const member = await requireMember();
   if (member.role !== "admin") throw new ApiError("Not found.", 404);
+  await refuseCrossSite();
+  if (member.must_change_password && !options.allowPasswordPending) {
+    throw new ApiError("Change your first password before using the console.", 403);
+  }
   return member;
 }
 

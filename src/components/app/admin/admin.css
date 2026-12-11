@@ -1,0 +1,195 @@
+/* Admin console effects. Layout and colour stay in Tailwind; this holds what it cannot express. */
+
+/* ---------- ambient background ---------- */
+
+.vt-aurora {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+.vt-aurora::before,
+.vt-aurora::after {
+  content: "";
+  position: absolute;
+  width: 55vmax;
+  height: 55vmax;
+  border-radius: 50%;
+  /* A soft radial gradient costs far less to animate than a blur filter. */
+  background: radial-gradient(circle, color-mix(in srgb, var(--primary) 22%, transparent), transparent 65%);
+  will-change: transform;
+}
+.vt-aurora::before {
+  top: -28vmax;
+  right: -18vmax;
+  animation: vtDrift 18s ease-in-out infinite alternate;
+}
+.vt-aurora::after {
+  bottom: -32vmax;
+  left: -22vmax;
+  opacity: 0.65;
+  animation: vtDrift 24s ease-in-out infinite alternate-reverse;
+}
+@keyframes vtDrift {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(-7vmax, 6vmax, 0) scale(1.18); }
+}
+
+/* ---------- cards ---------- */
+
+.vt-card {
+  position: relative;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+}
+/* A crimson light along the top edge that appears on hover. */
+.vt-card::after {
+  content: "";
+  position: absolute;
+  inset: -1px 12% auto 12%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--primary-accent), transparent);
+  opacity: 0;
+  transition: opacity 0.3s ease, inset 0.3s ease;
+}
+@media (hover: hover) {
+  .vt-card:hover {
+    border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
+    box-shadow: 0 16px 36px -20px color-mix(in srgb, var(--primary) 55%, transparent);
+  }
+  .vt-card:hover::after {
+    opacity: 1;
+    inset: -1px 4% auto 4%;
+  }
+  .vt-lift:hover { transform: translateY(-3px); }
+}
+
+/* ---------- the crimson hero ---------- */
+
+.vt-hero {
+  background: linear-gradient(120deg, #5c0409, #b5121b 45%, #e63946 70%, #8b0000);
+  background-size: 260% 260%;
+  animation: vtHero 12s ease-in-out infinite;
+}
+@keyframes vtHero {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+.vt-orbit {
+  position: absolute;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 50%;
+  animation: vtSpin 26s linear infinite;
+}
+.vt-orbit::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 14px 4px rgb(255 255 255 / 0.55);
+}
+@keyframes vtSpin { to { transform: rotate(360deg); } }
+
+/* ---------- buttons, skeletons, indicators ---------- */
+
+.vt-shine { position: relative; overflow: hidden; }
+.vt-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.28) 50%, transparent 65%);
+  transform: translateX(-110%);
+  transition: transform 0.65s ease;
+}
+.vt-shine:hover:not(:disabled)::after { transform: translateX(110%); }
+
+.vt-skeleton {
+  background: linear-gradient(100deg, var(--surface-soft) 30%, color-mix(in srgb, var(--primary) 14%, var(--surface-soft)) 50%, var(--surface-soft) 70%);
+  background-size: 220% 100%;
+  animation: vtShimmer 1.4s linear infinite;
+}
+@keyframes vtShimmer { from { background-position: 120% 0; } to { background-position: -100% 0; } }
+
+.vt-ping::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: var(--primary);
+  animation: vtPing 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+  z-index: -1;
+}
+@keyframes vtPing {
+  0% { transform: scale(1); opacity: 0.7; }
+  80%, 100% { transform: scale(2); opacity: 0; }
+}
+
+.vt-ring { animation: vtRing 4s ease-in-out infinite; transform-origin: 50% 10%; }
+@keyframes vtRing {
+  0%, 80%, 100% { transform: rotate(0); }
+  83% { transform: rotate(16deg); }
+  87% { transform: rotate(-13deg); }
+  91% { transform: rotate(8deg); }
+  95% { transform: rotate(-4deg); }
+}
+
+.vt-scroll-x { scrollbar-width: none; }
+.vt-scroll-x::-webkit-scrollbar { display: none; }
+
+/* ---------- tables become cards on a phone ---------- */
+
+.vt-table tbody tr { transition: background-color 0.2s ease; }
+@media (hover: hover) {
+  .vt-table tbody tr:hover { background: color-mix(in srgb, var(--primary) 6%, transparent); }
+}
+@media (min-width: 640px) {
+  .vt-table { min-width: 42rem; }
+}
+@media (max-width: 639px) {
+  .vt-table, .vt-table tbody, .vt-table tr, .vt-table td { display: block; width: 100%; }
+  .vt-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .vt-table tbody tr {
+    margin-bottom: 0.75rem;
+    padding: 0.35rem 0.85rem;
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    background: var(--background);
+  }
+  .vt-table tbody tr:last-child { margin-bottom: 0; }
+  .vt-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    max-width: none;
+    padding: 0.5rem 0;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  }
+  .vt-table td:last-child { border-bottom: 0; }
+  .vt-table td::before {
+    content: attr(data-label);
+    flex: none;
+    text-align: left;
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .vt-table td[data-label=""] { justify-content: stretch; }
+  .vt-table td[data-label=""]::before { display: none; }
+  .vt-table td[data-label=""] > button { width: 100%; }
+  /* 16px stops iOS zooming the page when a field gets focus. */
+  .vt-field { font-size: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vt-aurora::before, .vt-aurora::after, .vt-hero, .vt-orbit, .vt-skeleton, .vt-ping::before, .vt-ring { animation: none; }
+}
