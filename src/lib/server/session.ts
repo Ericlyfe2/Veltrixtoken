@@ -1,4 +1,4 @@
-import { auth } from "./auth";
+import { getAuth } from "./auth";
 import { queryOne } from "./db";
 import type { MemberRow } from "./mappers";
 
@@ -10,7 +10,7 @@ export interface SessionUser {
 
 /** The Neon Auth user in the request cookie, or null when signed out. */
 export async function sessionUser(): Promise<SessionUser | null> {
-  const { data } = await auth.getSession();
+  const { data } = await getAuth().getSession();
   const user = data?.user;
   if (!user?.id || !user.email) return null;
   return { id: user.id, email: user.email, name: user.name ?? "" };

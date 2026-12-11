@@ -1068,3 +1068,17 @@ Newest entries go at the bottom.
 **Done:** Added this entry, staged `session.md`, committed and pushed `main` to `origin`.
 
 **Left open:** The 10x deposit multiplier is still in code/settings and Vercel is still not deploying until that is resolved and the required env/domain setup is done.
+
+### 2026-12-11: Fix Vercel build failure from Neon Auth config
+
+**Request:** Fix the Vercel build error `Missing required config: cookies.secret` while collecting page data for `/api/admin/audit`.
+
+**Found:** `src/lib/server/auth.ts` created the Neon Auth server client at module load with `process.env.NEON_AUTH_COOKIE_SECRET!`. During `next build` page-data collection that module was imported (via admin routes/session), so a missing env var crashed the build before runtime.
+
+**Done:** Made Neon Auth initialization lazy (`getAuth()` with cached instance and explicit env checks on first use). Updated `session.ts` and the auth proxy route to call it, and rewrote `proxy.ts` to build its middleware lazily via `createNeonAuth(...).middleware(...)` instead of importing a module-load auth instance.
+
+**Files changed:** `src/lib/server/auth.ts`, `src/lib/server/session.ts`, `src/app/api/auth/[...path]/route.ts`, `proxy.ts`, `session.md`.
+
+**Checks:** `npx tsc --noEmit` passed. `npm run lint` passed. `npm run build` passed locally (22 static pages / API routes collected).
+
+**Left open:** Vercel still needs the required runtime env vars (`NEON_AUTH_COOKIE_SECRET`, `NEON_AUTH_BASE_URL`, `DATABASE_URL`, storage vars, etc.) and the deploy still has the separate 10x-multiplier/business decision noted above. Changes are not committed.
