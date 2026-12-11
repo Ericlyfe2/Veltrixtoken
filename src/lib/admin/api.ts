@@ -96,10 +96,10 @@ export function qs(params: Record<string, string | number | undefined>): string 
 }
 
 export const adminLoginApi = {
-  login: (phone: string, password: string) =>
+  login: (username: string, password: string) =>
     call<{ ok: true; mustChangePassword: boolean; member: { id: string; username: string; phone: string } }>(
       "/api/admin/login",
-      json({ phone, password }),
+      json({ username, password }),
     ),
   logout: () => call<{ ok: true }>("/api/admin/logout", json({})),
   session: () => call<{ id: string; username: string; phone: string; mustChangePassword: boolean }>("/api/admin/session"),

@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 const createSchema = z.object({
   cedis: z.number().int().min(1).max(1_000_000),
   name: z.string().trim().max(40).optional(),
-  sortOrder: z.number().int().min(0).max(999).optional(),
+  sortOrder: z.number().int().min(0).max(1_000_000).optional(),
 });
 
 const patchSchema = z.object({
@@ -16,7 +16,7 @@ const patchSchema = z.object({
   cedis: z.number().int().min(1).max(1_000_000).optional(),
   name: z.string().trim().max(40).optional(),
   active: z.boolean().optional(),
-  sortOrder: z.number().int().min(0).max(999).optional(),
+  sortOrder: z.number().int().min(0).max(1_000_000).optional(),
 });
 
 /** Adds a package. The amount arrives in whole cedis and is stored in pesewas. */

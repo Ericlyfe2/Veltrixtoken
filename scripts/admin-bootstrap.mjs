@@ -2,6 +2,7 @@
 /**
  * Creates or repairs the super admin account. Safe to run again.
  *
+ *   VELTRIX_ADMIN_USERNAME=owner \
  *   VELTRIX_ADMIN_PHONE=0241234567 \
  *   VELTRIX_ADMIN_EMAIL=owner@example.com \
  *   VELTRIX_ADMIN_BOOTSTRAP_PASSWORD='...' \
@@ -66,9 +67,10 @@ async function main() {
       await pool.query(
         `update members
             set role = 'admin', status = 'active', email = $2, auth_user_id = $3,
-                must_change_password = coalesce(must_change_password, true)
+                must_change_password = coalesce(must_change_password, true),
+                username = coalesce($4, username)
           where id = $1`,
-        [found.id, email, authUser.id],
+        [found.id, email, authUser.id, process.env.VELTRIX_ADMIN_USERNAME?.trim().slice(0, 20) || null],
       );
       console.log(`db: promoted member ${found.id} to admin (password not changed)`);
     } else {
@@ -84,7 +86,7 @@ async function main() {
 
     const check = await pool.query("select count(*)::int as admins from members where role = 'admin'");
     console.log(`db: ${check.rows[0].admins} administrator account(s) now exist`);
-    console.log("done: sign in at /admin/login with the phone number and the bootstrap password.");
+    console.log("done: sign in at /admin/login with the admin username and the bootstrap password.");
     console.log("The screen asks for a new password after the first sign-in.");
   } finally {
     await pool.end();

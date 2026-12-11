@@ -77,6 +77,7 @@ loadEnv();
 
 const adminEmail = `adm-${stamp}@example.com`;
 const adminPhone = `059${stamp.slice(-7)}`;
+const adminName = `adm${stamp.slice(-5)}`;
 const memberEmail = `mem-${stamp}@example.com`;
 const memberPhone = `055${stamp.slice(-7)}`;
 const password = "Admin-e2e-pass-1";
@@ -102,7 +103,7 @@ async function signUp(jar, email, username, phone) {
 try {
   const admin = new Jar();
   const member = new Jar();
-  await signUp(admin, adminEmail, `adm${stamp.slice(-5)}`, adminPhone);
+  await signUp(admin, adminEmail, adminName, adminPhone);
   await signUp(member, memberEmail, `mem${stamp.slice(-5)}`, memberPhone);
 
   const rows = await client.query("select id, email from members where email = any($1::text[])", [[adminEmail, memberEmail]]);
@@ -111,18 +112,18 @@ try {
   check("db: both accounts exist", Boolean(ids.admin && ids.member));
   await client.query("update members set role = 'admin' where id = $1", [ids.admin]);
 
-  /* ---------- 1. administrator sign in by phone ---------- */
+  /* ---------- 1. administrator sign in by username ---------- */
 
   const login = new Jar();
-  const wrong = await login.json("/api/admin/login", "POST", { phone: adminPhone, password: "wrong-password-1" });
+  const wrong = await login.json("/api/admin/login", "POST", { username: adminName, password: "wrong-password-1" });
   check("login: wrong password is refused", wrong.status === 401, `status ${wrong.status}`);
-  const badPhone = await new Jar().json("/api/admin/login", "POST", { phone: "0500000000", password });
-  check("login: unknown phone is refused", badPhone.status === 401, `status ${badPhone.status}`);
-  const empty = await new Jar().json("/api/admin/login", "POST", { phone: "", password: "" });
+  const unknown = await new Jar().json("/api/admin/login", "POST", { username: "nobody-e2e", password });
+  check("login: unknown username is refused", unknown.status === 401, `status ${unknown.status}`);
+  const empty = await new Jar().json("/api/admin/login", "POST", { username: "", password: "" });
   check("login: empty fields are refused", empty.status === 400, `status ${empty.status}`);
 
-  const good = await login.json("/api/admin/login", "POST", { phone: adminPhone, password });
-  check("login: admin signs in with phone and password", good.ok, JSON.stringify(good.body).slice(0, 140));
+  const good = await login.json("/api/admin/login", "POST", { username: adminName.toUpperCase(), password });
+  check("login: admin signs in with username and password, any capitals", good.ok, JSON.stringify(good.body).slice(0, 140));
   check("login: cookie is set", login.cookies.size > 0);
 
   const session = await login.json("/api/admin/session");
@@ -184,7 +185,7 @@ try {
 
   const suspend = await login.json("/api/admin/members", "PATCH", { id: ids.member, status: "suspended" });
   check("members: suspend works", suspend.ok && suspend.body.status === "suspended");
-  const blocked = await member.json("/api/admin/login", "POST", { phone: memberPhone, password });
+  const blocked = await member.json("/api/admin/login", "POST", { username: `mem${stamp.slice(-5)}`, password });
   check("members: a signed-in member still reads the app", (await member.json("/api/me")).ok);
   void blocked;
   const reactivate = await login.json("/api/admin/members", "PATCH", { id: ids.member, status: "active" });
@@ -357,15 +358,15 @@ try {
   check("password: change succeeds", changed.ok, JSON.stringify(changed.body).slice(0, 140));
   const unlocked = await login.json("/api/admin/stats");
   check("password: console opens after the change", unlocked.ok, `status ${unlocked.status}`);
-  const oldPass = await new Jar().json("/api/admin/login", "POST", { phone: adminPhone, password });
+  const oldPass = await new Jar().json("/api/admin/login", "POST", { username: adminName, password });
   check("password: the old password no longer signs in", oldPass.status === 401, `status ${oldPass.status}`);
 
   /* ---------- 13. sign-in lockout ---------- */
 
   let last = 0;
-  for (let i = 0; i < 6; i += 1) last = (await new Jar().json("/api/admin/login", "POST", { phone: "0500000999", password: "wrong" })).status;
+  for (let i = 0; i < 6; i += 1) last = (await new Jar().json("/api/admin/login", "POST", { username: "lockout-e2e", password: "wrong" })).status;
   check("login: sixth wrong try is rate limited", last === 429, `status ${last}`);
-  await client.query("delete from rate_events where bucket in ('admin-login-fail:233500000999', 'admin-login-fail:233500000000')");
+  await client.query("delete from rate_events where bucket in ('admin-login-fail:lockout-e2e', 'admin-login-fail:nobody-e2e')");
 
   /* ---------- 14. sign out ---------- */
 

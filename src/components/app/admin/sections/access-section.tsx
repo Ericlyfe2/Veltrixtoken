@@ -15,7 +15,7 @@ const ATTEMPTS: Record<string, string> = {
 
 const RULES = [
   "Every /api/admin route checks the signed-in account on the server. A member gets 404.",
-  "Five wrong passwords lock that phone number for 15 minutes.",
+  "Five wrong passwords lock that username for 15 minutes.",
   "A write sent from another website is refused.",
   "The setup password must be replaced before anything else can be used.",
   "Passwords are checked and stored by Neon Auth. Secret codes are hashed.",

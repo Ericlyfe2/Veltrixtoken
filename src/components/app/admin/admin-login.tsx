@@ -3,7 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion, useAnimationControls } from "framer-motion";
-import { ArrowRight, Eye, EyeOff, Loader2, Lock, Phone, ShieldCheck, Users, Wallet } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Loader2, Lock, ShieldCheck, User, Users, Wallet } from "lucide-react";
 import { BrandLogo } from "@/components/app/brand";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { adminLoginApi } from "@/lib/admin/api";
@@ -23,7 +23,7 @@ const rise = { hidden: { opacity: 0, y: 18 }, show: { opacity: 1, y: 0 } };
 export function AdminLogin() {
   const router = useRouter();
   const shake = useAnimationControls();
-  const [phone, setPhone] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -37,12 +37,11 @@ export function AdminLogin() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    const digits = phone.replace(/\D/g, "");
-    if (!digits) return fail("Enter the administrator phone number.");
-    if (digits.length < 9 || digits.length > 15) return fail("That phone number does not look right.");
+    const name = username.trim();
+    if (!name) return fail("Enter the administrator username.");
     if (!password) return fail("Enter the password.");
     setBusy(true);
-    const result = await adminLoginApi.login(digits, password);
+    const result = await adminLoginApi.login(name, password);
     if (!result.ok) {
       setBusy(false);
       return fail(result.error);
@@ -103,15 +102,15 @@ export function AdminLogin() {
                     <ShieldCheck size={30} />
                   </motion.span>
                   <h2 className="mt-4 font-display text-2xl font-extrabold text-text">Administrator sign in</h2>
-                  <p className="mt-1 text-sm text-text-muted">Phone number and password</p>
+                  <p className="mt-1 text-sm text-text-muted">Username and password</p>
                 </motion.div>
 
                 <div className="space-y-4">
                   <motion.div variants={rise}>
-                    <label htmlFor="admin-phone" className="mb-1.5 block text-xs font-semibold text-text">Phone number</label>
+                    <label htmlFor="admin-username" className="mb-1.5 block text-xs font-semibold text-text">Username</label>
                     <div className="relative">
-                      <Phone size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
-                      <input id="admin-phone" inputMode="tel" autoComplete="username" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Enter phone number" className={cn(input, "py-3 pl-9")} />
+                      <User size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
+                      <input id="admin-username" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Enter username" className={cn(input, "py-3 pl-9")} />
                     </div>
                   </motion.div>
 

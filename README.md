@@ -14,10 +14,10 @@ Accounts, balances, requests, tickets and settings live in a Postgres database o
 ## Administrator setup
 Admin access is a database role checked on the server. Create the first administrator once, from a terminal, with these variables set privately (in `.env.local` or the shell, never in git):
 
-- `VELTRIX_ADMIN_PHONE` - the phone number used to sign in
+- `VELTRIX_ADMIN_PHONE` - the administrator's phone number
 - `VELTRIX_ADMIN_EMAIL` - the account's email address
 - `VELTRIX_ADMIN_BOOTSTRAP_PASSWORD` - a first password
-- `VELTRIX_ADMIN_USERNAME` - optional
+- `VELTRIX_ADMIN_USERNAME` - the name used to sign in (defaults to `owner`)
 
 ```bash
 node scripts/db-migrate.mjs
@@ -31,7 +31,7 @@ Next, add a payment method under "Payment settings" and check the rate under "Pr
 ## Screens
 - `/` landing page, `/auth/register`, `/auth/login`
 - `/user/home`, `/user/deposit`, `/user/withdraw`, `/user/activity`, `/user/support` (bottom navigation)
-- `/admin/login` admin sign-in (phone + password)
+- `/admin/login` admin sign-in (username + password)
 - `/admin` Super Admin console (phone and desktop layouts, light and dark): overview, members, wallet management, transactions, deposits, withdrawals, packages, payment settings, promotion, support, website content and FAQ, notifications, reports, activity log, security and access, system health, settings
 - `/about`, `/faq`, `/contact` (contact form emails via Resend)
 

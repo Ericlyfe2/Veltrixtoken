@@ -66,7 +66,7 @@ export function HealthSection() {
           <Card title="Security rules in force">
             <ul className="list-disc space-y-1.5 pl-5 text-sm text-text-muted">
               <li>Every <code className="font-mono text-xs">/api/admin/*</code> route checks the signed-in account on the server and returns 404 to a member.</li>
-              <li>Sign-in with five wrong passwords locks that phone number for 15 minutes.</li>
+              <li>Sign-in with five wrong passwords locks that username for 15 minutes.</li>
               <li>Passwords are checked and stored by Neon Auth. This app never sees them.</li>
               <li>Secret codes are hashed. No screen can show a member&apos;s code.</li>
               <li>Wallet changes run in a database transaction with a row lock and an idempotency key.</li>

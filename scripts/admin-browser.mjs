@@ -140,11 +140,11 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 });
 
   await page.getByRole("button", { name: "Sign in" }).click();
-  check("login: empty form shows a message", await toast("Enter the administrator phone number."));
-  await page.getByLabel("Phone number").fill(people.admin.phone);
+  check("login: empty form shows a message", await toast("Enter the administrator username."));
+  await page.getByLabel("Username").fill(people.admin.username);
   await page.getByLabel("Password", { exact: true }).fill("wrong-password");
   await page.getByRole("button", { name: "Sign in" }).click();
-  check("login: wrong password shows a message", await toast("Phone number or password is not correct."));
+  check("login: wrong password shows a message", await toast("Username or password is not correct."));
   await page.getByRole("button", { name: "Show password" }).click();
   check("login: show password works", (await page.getByLabel("Password", { exact: true }).getAttribute("type")) === "text");
   await page.getByLabel("Password", { exact: true }).fill(password);

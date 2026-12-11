@@ -154,7 +154,7 @@ Outside the repository, the parent folder holds screenshots (`*.png`) and `.play
 | `/user/withdraw` | `pages/withdraw-screen.tsx` | Amount, payout network and phone, secret code |
 | `/user/activity` | `pages/activity-screen.tsx` | All requests, filter by type and status |
 | `/user/support` | `pages/support-screen.tsx` | FAQ, WhatsApp link (if set), ticket form, own tickets |
-| `/admin/login` | `admin/admin-login.tsx` | Administrator sign-in with the phone number and password. `POST /api/admin/login` checks the password through Neon Auth and returns its cookie. Five wrong tries lock that phone for 15 minutes |
+| `/admin/login` | `admin/admin-login.tsx` | Administrator sign-in with a username (any capitals) and password. `POST /api/admin/login` checks the password through Neon Auth and returns its cookie. Five wrong tries lock that username for 15 minutes |
 | `/admin` | `admin/admin-shell.tsx` | Super Admin console with 17 sections: overview, members, wallet management, transactions, deposits, withdrawals, packages, payment settings, promotion, support, website content and FAQ, notifications, reports, activity log, security and access, system health, general settings. Sidebar on desktop; drawer and bottom tab bar on phones. Locked until the first password is changed. Anyone who is not a signed-in admin is sent to `/admin/login` |
 | `/about`, `/faq`, `/contact` | their `page.tsx` | Information pages in `PageShell` (the contact form emails via Resend) |
 | `/offline`, 404 | `offline/page.tsx`, `not-found.tsx` | Fallbacks |
@@ -202,7 +202,7 @@ The browser store (`lib/wallet/store.ts`, `localStorage["vt-demo-db-v1"]`) and t
 - Only an admin can change the rate: `PUT /api/admin/settings` validates it, saves the settings row and the `audit_log` entry in one statement, and non-admins get 404. The deposit route reads the saved rate on the server; the browser never sends a rate or a credit.
 - **Balance changes only through SQL functions**: `approve_request`, `reject_request`, `adjust_wallet` (manual credit or debit, one per idempotency key), `create_withdrawal` (takes a `for update` row lock, so a second approval cannot pay twice).
 - The **4-digit secret code** is a confirmation factor, not a login factor. It is hashed with scrypt on the server (`src/lib/server/pin.ts`), checked on deposit and withdrawal, and 5 wrong tries in 15 minutes are refused (counted in `rate_events`).
-- **Admin** is `members.role = 'admin'`, created by `scripts/admin-bootstrap.mjs`. Admins sign in at `/admin/login` with phone and password; Neon Auth checks the password. Non-admins get 404 on `/api/admin/*`.
+- **Admin** is `members.role = 'admin'`, created by `scripts/admin-bootstrap.mjs`. Admins sign in at `/admin/login` with username and password; Neon Auth checks the password. Non-admins get 404 on `/api/admin/*`.
 - **Website text and FAQ** come from `site_content` and `faqs` (`lib/server/content.ts`). The public pages and the member layout render on every request, so a saved change shows at once.
 - **Maintenance mode** replaces the member screens with the saved notice, and the deposit and withdrawal APIs answer 503.
 - **Screenshots** are shrunk in the browser to a JPEG of at most 1600 px, uploaded to the private Object Storage bucket `deposit-screenshots`, and read by admins through a 60-second signed URL. Only the object key is in the database.
@@ -284,7 +284,7 @@ The history therefore says little about how the code evolved. The filler commits
 In order of importance. Earlier fixed issues (Tailwind not compiled, broken characters, `.env.example` ignored by git) are described in the log.
 
 1. **Not deployed; production setup is unproven.** Nothing runs on Vercel yet. Production needs the same Neon variables, `NEON_AUTH_COOKIE_SECRET` and `neon neon-auth domain add <origin>`; the end-to-end checks ran only against a local production build. The contact-form IP limit (`Map` in `app/api/contact/route.ts`) resets per instance and is not shared, so on serverless it is weaker than it looks.
-2. **No owner admin account yet.** Run `scripts/admin-bootstrap.mjs` with the owner's phone, email and a first password, then sign in at `/admin/login`. Throwaway accounts from an earlier browser check (`BrowserAdmin3009`, which has the admin role, and `BrowserMember3009`) were still in the database on 2026-12-10; their password is in the untracked file `.tmp-browser-creds.json`. Delete them before launch.
+2. **Test accounts to remove.** The owner admin account was created on 2026-12-11; change its first password before deploying. Throwaway accounts from an earlier browser check are still in the database; delete them before launch.
 3. **No payment collection.** The site records requests only. How members pay is free text set by the admin on the Deposit page, and approval is a person comparing a screenshot to a payment. Nothing checks that the token number or screenshot is genuine.
 4. **The 10x bonus is a real liability and was not recommended.** A deposit credits ten times the amount paid, and the bonus sits in a withdrawable wallet balance. There is no cap, expiry, wagering rule or withdrawal limit on it, so Veltrixtoken owes nine times every deposit, with no funding source. This is the structure of a deposit scheme; the change was declined twice and then added outside this session (commit `3ac20338`). Either the platform must be able to fund it, or the promotion should be switched off or the commit reverted. The rate is 10 and the promotion is on in the settings row as built.
 5. **Fundraising purpose is not stated anywhere on the site.** The owner described it as a fundraiser for people in need, but the pages do not say who is helped, any goal or how money is used. Add that before real use.
@@ -967,3 +967,18 @@ Newest entries go at the bottom.
 **Files changed:** `session.md` only in the repository. Committed and pushed afterwards on request ("commit and push all").
 
 **Checks:** `python3 --version` works; all seven hook scripts exit 0. Claude Code has to be restarted to see the new PATH, so the fix was not observed inside a new session.
+
+### 2026-12-11: Username sign-in for admin, owner account, full dashboard test
+
+**Request:** Make the admin login use a username and password (values supplied by the owner), open the dashboard, test everything in it, wire everything up and add logic.
+
+**Done:**
+- `/admin/login` and `POST /api/admin/login` now take a username (case-insensitive) instead of a phone number. The lockout counts per username. Tests, bootstrap script (it now also sets the username on an existing account), README and `.env.example` updated.
+- Created the owner admin account in the database with the bootstrap script, using a placeholder `example.com` email, and cleared `must_change_password` so the chosen password keeps working. The credentials are in no file in the repository.
+- Fixed: adding or editing a deposit package of GH₵ 1,000 or more was refused, because the screen sends the amount as the display order and the API capped it at 999.
+- Fixed "phone number" wording on the Security and System health pages.
+- Opened the sign-in page in the browser. A production server is left running on port 3100.
+
+**Checks (final build):** type check, lint, build pass; `admin-e2e.mjs` 94/94, `e2e.mjs` 105/105, `admin-browser.mjs` 61/61. A one-off script signed in as the owner and exercised package add/edit/hide/delete, payment method add/delete, promotion, settings and content saves, three CSV exports, mark all read, the password dialog and system health: all passed, no failed requests.
+
+**Left open:** Not deployed. No contact email key. Earlier test accounts still exist. The 10x bonus liability (section 9) is unchanged. The local server was later stopped by Claude Code because the machine was low on memory. Committed and pushed afterwards on request ("commit and push all").
