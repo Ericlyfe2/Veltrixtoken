@@ -994,3 +994,13 @@ Newest entries go at the bottom.
 **Checks:** type check, lint, build pass; `admin-browser.mjs` 61/61, `e2e.mjs` 105/105, plus a one-off check of the new routing. The temporary server was stopped.
 
 **Left open:** Committed and pushed afterwards on request ("commit and push all"). The live site stays on the old build until the variables are set in Vercel, the site's address is added with `neon neon-auth domain add`, and it is redeployed. This needs the owner's Vercel access.
+
+### 2026-12-11: "commit and push all" with a clean tree; failed Vercel deployment checked
+
+**Request:** "commit and push all".
+
+**Found:** Nothing to commit or push: the working tree was clean, there were no stashes, no local branch had commits missing from `origin/main`, and `main` was at `9c10e5c0`. Vercel's deployment of that commit (`dpl_BrkYm6DPSdKPWUe22N5GUgRS4fVx`) failed. Its build log shows TypeScript and compilation passing, then `next build` stopping while collecting page data with `Missing required config: cookies.secret`. This confirms the earlier diagnosis: `NEON_AUTH_COOKIE_SECRET` is not available to the Vercel build.
+
+**Done:** Added this entry, committed it and pushed `main`.
+
+**Left open:** The live site stays on its last successful build until the variables are set in the Vercel project (`NEON_AUTH_COOKIE_SECRET`, `NEON_AUTH_BASE_URL`, `DATABASE_URL`, the `AWS_*` storage variables, `NEXT_PUBLIC_SITE_URL`, and `SCREENSHOT_BUCKET` if the default is not wanted), the site's address is added with `neon neon-auth domain add`, and it is redeployed. The push of this entry starts another Vercel build, which is expected to fail the same way.
