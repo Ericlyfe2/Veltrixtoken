@@ -7,12 +7,16 @@ import { isAuthError } from "@neon/auth/next";
 import { BrandLogo } from "@/components/app/brand";
 import { btnHighlight, btnPrimary, Eyebrow, Field, FormMessage, inputClass, withIcon } from "@/components/app/ui";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { adminLoginApi } from "@/lib/admin/api";
 import { api } from "@/lib/api/client";
 import { authClient } from "@/lib/auth/client";
 import { cn } from "@/lib/utils";
 import { normalizePhone, validatePassword, validatePin, validateUsername } from "@/lib/wallet/validate";
 
 type Mode = "signin" | "register";
+
+/** Administrators land on the console, everyone else on their wallet. */
+const homeFor = (role: string) => (role === "admin" ? "/admin" : "/user/home");
 
 /** Password input with a show/hide eye button on the right. */
 function PasswordInput({ id, name, placeholder, autoComplete }: { id: string; name: string; placeholder: string; autoComplete: string }) {
@@ -49,12 +53,12 @@ export function AuthPortal({ mode }: { mode: Mode }) {
   const [checking, setChecking] = useState(true);
   const register = mode === "register";
 
-  // A session that is already signed in goes straight to the wallet.
+  // A session that is already signed in goes straight to its own home page.
   useEffect(() => {
     let alive = true;
     void api.me().then((result) => {
       if (!alive) return;
-      if (result.ok) router.replace("/user/home");
+      if (result.ok) router.replace(homeFor(result.value.member.role));
       else setChecking(false);
     });
     return () => {
@@ -70,10 +74,13 @@ export function AuthPortal({ mode }: { mode: Mode }) {
 
     const email = get("email").toLowerCase();
     const password = String(form.get("password") ?? "");
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    // Without an "@", a sign-in is an administrator using their username.
+    const adminName = !register && email && !email.includes("@") ? email : null;
+    if (!adminName && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
       setError("Enter a valid email address, like you@example.com.");
       return;
     }
+    if (adminName && !password) return setError("Enter your password.");
 
     if (register) {
       const usernameError = validateUsername(get("username"));
@@ -88,7 +95,16 @@ export function AuthPortal({ mode }: { mode: Mode }) {
 
     setPending(true);
     try {
-      if (register) {
+      let destination = "/user/home";
+      if (adminName) {
+        // The server checks the password and the admin role, and limits wrong tries.
+        const result = await adminLoginApi.login(adminName, password);
+        if (!result.ok) {
+          setError(result.error);
+          return;
+        }
+        destination = "/admin";
+      } else if (register) {
         await authClient.signUp.email({ email, password, name: get("username") });
         const profile = await api.createProfile({ username: get("username"), phone: get("phone"), pin: get("pin") });
         if (!profile.ok) {
@@ -103,8 +119,9 @@ export function AuthPortal({ mode }: { mode: Mode }) {
           setError(me.status === 409 ? "This account has no wallet. Contact support." : me.error);
           return;
         }
+        destination = homeFor(me.value.member.role);
       }
-      router.replace("/user/home");
+      router.replace(destination);
     } catch (err) {
       setError(authMessage(err));
     } finally {
@@ -138,7 +155,7 @@ export function AuthPortal({ mode }: { mode: Mode }) {
           <p className="mt-3 text-sm leading-6 text-text-muted">
             {register
               ? "Your wallet and its unique wallet ID are created automatically after successful registration."
-              : "Sign in with the email address and password you used to register."}
+              : "Sign in with your email address and password. Administrators can use their username."}
           </p>
 
           <form onSubmit={onSubmit} noValidate className="mt-7 space-y-5">
@@ -148,8 +165,8 @@ export function AuthPortal({ mode }: { mode: Mode }) {
               </Field>
             ) : null}
 
-            <Field label="Email address" icon={Mail} htmlFor="email">
-              <input id="email" name="email" type="email" inputMode="email" autoComplete="email" required placeholder="you@example.com" className={cn(inputClass, withIcon)} />
+            <Field label={register ? "Email address" : "Email or admin username"} icon={Mail} htmlFor="email">
+              <input id="email" name="email" type={register ? "email" : "text"} inputMode="email" autoCapitalize="none" spellCheck={false} autoComplete={register ? "email" : "username"} required placeholder="you@example.com" className={cn(inputClass, withIcon)} />
             </Field>
 
             {register ? (

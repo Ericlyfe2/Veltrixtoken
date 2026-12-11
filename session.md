@@ -982,3 +982,15 @@ Newest entries go at the bottom.
 **Checks (final build):** type check, lint, build pass; `admin-e2e.mjs` 94/94, `e2e.mjs` 105/105, `admin-browser.mjs` 61/61. A one-off script signed in as the owner and exercised package add/edit/hide/delete, payment method add/delete, promotion, settings and content saves, three CSV exports, mark all read, the password dialog and system health: all passed, no failed requests.
 
 **Left open:** Not deployed. No contact email key. Earlier test accounts still exist. The 10x bonus liability (section 9) is unchanged. The local server was later stopped by Claude Code because the machine was low on memory. Committed and pushed afterwards on request ("commit and push all").
+
+### 2026-12-11: Admin sign-in from the member page; why the live site is old
+
+**Request:** The owner was still asked for an "admin passcode" and wanted the admin details typed on the normal sign-in page to open the dashboard.
+
+**Found:** The passcode screen is the old browser-only build. The live site is `https://veltrixtoken-tau.vercel.app` (not `veltrixtoken.vercel.app`, which returns 404). Its last successful Vercel deployment is `51e5c474`; deployments since `cc20d504` failed. Building without the local variables reproduces a failure: `Missing required config: cookies.secret`, so the Vercel project is almost certainly missing the Neon and cookie-secret variables.
+
+**Done:** `/auth/login` now accepts an email or an admin username. A username is checked by `POST /api/admin/login` and opens `/admin`. An admin signing in by email, or already signed in, is also sent to `/admin`. Updated one selector in `admin-browser.mjs`.
+
+**Checks:** type check, lint, build pass; `admin-browser.mjs` 61/61, `e2e.mjs` 105/105, plus a one-off check of the new routing. The temporary server was stopped.
+
+**Left open:** Committed and pushed afterwards on request ("commit and push all"). The live site stays on the old build until the variables are set in Vercel, the site's address is added with `neon neon-auth domain add`, and it is redeployed. This needs the owner's Vercel access.

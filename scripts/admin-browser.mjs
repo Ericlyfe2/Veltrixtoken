@@ -308,7 +308,7 @@ try {
   const memberErrors = [];
   memberPage.on("pageerror", (e) => memberErrors.push(e.message));
   await memberPage.goto(`${base}/auth/login`);
-  await memberPage.locator('input[type="email"]').fill(people.member.email);
+  await memberPage.locator("#email").fill(people.member.email);
   await memberPage.locator('input[type="password"]').fill(password);
   await memberPage.locator('form button[type="submit"]').click();
   await memberPage.waitForURL("**/user/home", { timeout: 20000 });
