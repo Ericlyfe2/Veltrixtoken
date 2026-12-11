@@ -230,7 +230,7 @@ Setup steps are in the README. Without a domain verified in Resend, the default 
 
 ### PWA
 - `components/pwa/pwa-register.tsx` registers `public/sw.js`.
-- The worker (cache `veltrixtoken-v2`) precaches `/`, `/offline`, the manifest and icons. Page loads are network-first with cached or offline fallback; static assets are cache-first; other same-origin GETs are network-first.
+- The worker (cache `veltrixtoken-v3`) precaches `/`, `/offline`, the manifest and icons. Page loads are network-first with cached or offline fallback; static assets are cache-first; other same-origin GETs are network-first. Requests under `/api/` bypass the worker, and only successful responses are cached by the last two rules.
 - Icons are SVG only.
 
 ### Security headers (`next.config.ts`)
@@ -292,7 +292,7 @@ In order of importance. Earlier fixed issues (Tailwind not compiled, broken char
 7. **No password reset or email-verification flow in the UI.** The auth portal only signs in and signs up. Check what Managed Better Auth enforces for verification and add reset before launch.
 8. **Contact form.** Delivery needs setup that has not been done (Resend account, key, recipient; a verified domain to use other recipients). Whether `support@veltrixtoken.com`, shown on the contact page, is a real mailbox is unknown, as is whether the "one business day" reply promise holds. A message that fails to send is not saved. There is no CAPTCHA or honeypot, so bots can fill the inbox and use up the email quota.
 9. **No unit tests and no CI.** The three end-to-end scripts are the only tests. They run against whatever database `.env.local` names (today the `production` branch) and leave test screenshot objects in the bucket.
-10. **Service worker.** It caches every same-origin GET with a fixed cache name and no size limit, and is registered in development too.
+10. **Service worker.** It caches same-origin GETs outside `/api/` with a fixed cache name and no size limit, and is registered in development too.
 11. **Tool leftovers are tracked.** `.superpowers/` (including `server.pid` files) is committed and not ignored.
 12. **Inconsistencies and stale docs.** `/about`, `/faq`, `/contact` use the older `PageShell` header and footer while the landing, auth, member and admin screens have their own; `NEXT_PUBLIC_SITE_URL` is listed in `.env.example` but no code reads it, and the site URL is hard-coded in `app/layout.tsx`, `app/robots.ts`, `app/sitemap.ts` and `lib/site.ts`. More seriously, the `/about` page, the landing page's four-step explainer, the public FAQ and the Support screen still say credit is 1 to 1 with no multipliers, while the deposit screen and admin panel apply 10x. The site contradicts itself about what a deposit is worth.
 13. **Unused dependency.** `@vercel/speed-insights` is installed (the owner's change, now committed) but no code imports it.
@@ -1082,3 +1082,25 @@ Newest entries go at the bottom.
 **Checks:** `npx tsc --noEmit` passed. `npm run lint` passed. `npm run build` passed locally (22 static pages / API routes collected).
 
 **Left open:** Vercel still needs the required runtime env vars (`NEON_AUTH_COOKIE_SECRET`, `NEON_AUTH_BASE_URL`, `DATABASE_URL`, storage vars, etc.) and the deploy still has the separate 10x-multiplier/business decision noted above. Changes are not committed.
+
+### 2026-12-11: Service worker "Response body is already used" errors
+
+**Request:** "fix this error", with the browser console output.
+
+**Cause:** `public/sw.js` called `res.clone()` inside `caches.open().then()`, after the response had been returned to the page and its body read.
+
+**Done:** The response is now cloned before it is returned. Requests under `/api/` are no longer intercepted or cached, because a working cache would otherwise have saved member and admin data in the browser. Only successful responses are cached. Cache name moved to `veltrixtoken-v3`, which deletes the old cache.
+
+**Files changed:** `public/sw.js`, `session.md`.
+
+**Checks:** A script running the real file with fake browser objects gave 4 errors and cached nothing before the change, and 0 errors with `/_next/static` and a page request cached and no `/api/` request cached after it. Syntax check and eslint pass. Not checked in a real browser.
+
+**Left open:** Not committed or pushed. The 401 lines in the same console output are refused or missing admin sign-ins, not this bug.
+
+### 2026-12-11: Commit of the service worker fix
+
+**Request:** "Commit the working tree changes with a sensible message."
+
+**Done:** Committed `public/sw.js` and `session.md` (including the notes from the earlier requests today) on branch `fix/service-worker-clone`.
+
+**Left open:** Not merged into `main` and not pushed.
