@@ -955,3 +955,15 @@ Newest entries go at the bottom.
 **Checks:** `npx tsc --noEmit` and `npm run lint` pass. The build and end-to-end scripts were not re-run.
 
 **Left open:** Not deployed. The items in the previous entry still apply.
+
+### 2026-12-11: Fix "Python was not found" hook errors
+
+**Request:** Fix the repeated "UserPromptSubmit hook failed: Python was not found" message.
+
+**Cause:** Seven Claude Code plugins run `python3 hooks/skill_router.py` on every prompt, and the machine had no Python, only the Microsoft Store placeholder.
+
+**Done:** Installed Python 3.12.10 for the current user with winget, copied `python.exe` to `python3.exe` (the Windows installer does not provide that name) and put the Python folders first on the user PATH.
+
+**Files changed:** `session.md` only in the repository. Committed and pushed afterwards on request ("commit and push all").
+
+**Checks:** `python3 --version` works; all seven hook scripts exit 0. Claude Code has to be restarted to see the new PATH, so the fix was not observed inside a new session.
