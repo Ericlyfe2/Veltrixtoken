@@ -6,7 +6,6 @@ import {
   BadgeDollarSign,
   CheckCircle2,
   Clock,
-  Gift,
   HandCoins,
   LifeBuoy,
   UserCheck,
@@ -64,8 +63,8 @@ export function OverviewSection({ onOpen }: { onOpen: (section: Section, id?: st
 
   if (!data) return error ? <ErrorBox message={error} onRetry={() => void load()} /> : <Loading label="Reading the platform numbers…" />;
 
-  const { members, deposits, withdrawals, tickets, promotion } = data;
-  const points = (key: "members" | "deposits" | "withdrawals" | "bonus" | "transactions") => data.series.map((s) => ({ day: s.day, value: s[key] }));
+  const { members, deposits, withdrawals, tickets } = data;
+  const points = (key: "members" | "deposits" | "withdrawals" | "transactions") => data.series.map((s) => ({ day: s.day, value: s[key] }));
   const waiting = deposits.pending + withdrawals.pending;
   const donut = (g: AdminStats["deposits"]) => [
     { name: "Approved", value: g.approved, color: "#10b981" },
@@ -135,8 +134,6 @@ export function OverviewSection({ onOpen }: { onOpen: (section: Section, id?: st
         <Item><Stat icon={XCircle} label="Rejected withdrawals" value={String(withdrawals.rejected)} onClick={() => onOpen("withdrawals")} /></Item>
         <Item><Stat icon={LifeBuoy} label="Support tickets" value={String(tickets.total)} onClick={() => onOpen("support")} /></Item>
         <Item><Stat icon={LifeBuoy} label="Open tickets" value={String(tickets.open)} tone={tickets.open ? "warn" : undefined} onClick={() => onOpen("support")} /></Item>
-        <Item><Stat icon={Gift} label="Bonus credited" value={formatMoney(promotion.bonusPaid)} onClick={() => onOpen("promotion")} /></Item>
-        <Item><Stat icon={Gift} label="Bonus pending" value={formatMoney(promotion.bonusPending)} tone={promotion.bonusPending ? "warn" : undefined} onClick={() => onOpen("promotion")} /></Item>
       </Stagger>
 
       <div className="flex flex-wrap items-end justify-between gap-3 pt-1">
@@ -175,9 +172,6 @@ export function OverviewSection({ onOpen }: { onOpen: (section: Section, id?: st
         </Card>
         <Card title="Daily transaction activity" subtitle="Requests and manual adjustments per day">
           <Bars key={`t-${data.from}`} data={points("transactions")} label="Transactions per day" />
-        </Card>
-        <Card title="Promotional bonus activity" subtitle="Bonus on approved deposits, by day submitted">
-          <TrendChart key={`b-${data.from}`} data={points("bonus")} format={formatMoney} label="Promotional bonus over time" />
         </Card>
         <Card title="Wallet balance distribution" subtitle="Members by balance in GH₵, now">
           <Meters rows={data.distribution} />

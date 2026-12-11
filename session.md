@@ -15,7 +15,7 @@ Veltrixtoken is a **mobile-first token wallet web app**, themed in crimson with 
 
 - Visitors see a landing page and create an account (username, phone number, email, password typed twice, 4-digit secret code) or sign in with **email and password**. Registering creates a wallet ID like `VTX-WAL-123456`.
 - Members have five tabs: Home, Deposit, Withdraw, Activity, Support.
-- A **deposit** is: pick a package, enter the 12-character token number, the secret code and the payment phone, attach a payment screenshot. It stays *pending* until an administrator approves it, which credits the wallet. **The credit is the amount paid times the deposit rate.** The rate is 10 by default, so GH₵ 100 pays GH₵ 100 and adds a GH₵ 900 promotional bonus, for GH₵ 1,000 in the wallet. The owner asked for this on 2026-12-10 after the earlier 1-to-1 refusal, and the change now keeps the paid amount and the bonus in separate columns. The rate is a `settings` value that only an admin can change (1 to 100), a switch turns the whole promotion off (back to 1 to 1), and the rate is copied onto each request when it is created, so a later change never moves money on an old deposit.
+- A **deposit** is: pick a package, enter the 12-character token number, the secret code and the payment phone, attach a payment screenshot. It stays *pending* until an administrator approves it, which credits the wallet. **The credit is exactly the amount paid, 1 to 1.** A 10x deposit promotion ran in the code from 2026-12-10 to 2026-12-11 and was removed at the owner's request; the database refuses a bonus on any new or changed request.
 - A **withdrawal** holds the amount at once (so it cannot be requested twice), then the administrator approves it (paid out by hand) or rejects it (amount returns to the wallet).
 - `/admin` shows requests with a screenshot viewer, approve/reject (with a confirm step and optional note), deposit packages, payment instructions, the WhatsApp number, members and support tickets.
 
@@ -104,8 +104,8 @@ veltrixtoken-site/
 ├── .env.example           Sample variables (tracked; real values go in .env.local)
 ├── .neon                  Linked project/branch (git-ignored)
 ├── .superpowers/          Leftover files from a brainstorming tool (tracked by git)
-├── db/migrations/         0001_init (schema, SQL functions, seed), 0002_promotion (deposit rate),
-│                          0003_super_admin (admin tables, wallet ledger), 0004_admin_extras (FAQs,
+├── db/migrations/         0001_init (schema, SQL functions, seed), 0002_promotion (old deposit rate),
+│                          0003_super_admin (admin tables, wallet ledger), 0004_admin_extras and 0005_one_to_one (FAQs,
 │                          payment text, append-only activity log)
 ├── scripts/               db-migrate, admin-bootstrap, e2e, admin-e2e, admin-browser (.mjs)
 ├── public/                sw.js, og-image.svg, icons/
@@ -134,7 +134,7 @@ veltrixtoken-site/
         ├── server/        db.ts, auth.ts, session.ts, api.ts, data.ts, mappers.ts,
         │                  pin.ts, ids.ts, storage.ts, limits.ts, sign-in.ts, content.ts, csv.ts
         ├── admin/         types.ts and api.ts (browser calls for the console)
-        ├── wallet/        types.ts, promotion.ts, validate.ts, format.ts, image.ts (store.ts is gone)
+        ├── wallet/        types.ts, validate.ts, format.ts, image.ts (store.ts is gone)
         ├── api/client.ts  fetch wrappers returning Result<T> for member and admin calls
         ├── auth/client.ts Neon Auth browser client
         └── site.ts, utils.ts, validation.ts (contact schema), contact-email.ts
@@ -150,12 +150,12 @@ Outside the repository, the parent folder holds screenshots (`*.png`) and `.play
 | `/auth/login`, `/auth/register` | `components/auth/auth-portal.tsx` | Sign in (email + password) / create account (username, phone, email, password twice, 4-digit secret code), shown as one card. Signed-in visitors are sent to `/user/home` |
 | `/user` | redirect | Goes to `/user/home` |
 | `/user/home` | `pages/home-screen.tsx` | Balance, wallet ID (copy), request count, account, quick actions, latest requests |
-| `/user/deposit` | `pages/deposit-screen.tsx` | Package picker showing paid amount, bonus and total credit, token number, secret code, phone, screenshot (preview), submit |
+| `/user/deposit` | `pages/deposit-screen.tsx` | Package picker showing what is paid and credited, token number, secret code, phone, screenshot (preview), submit |
 | `/user/withdraw` | `pages/withdraw-screen.tsx` | Amount, payout network and phone, secret code |
 | `/user/activity` | `pages/activity-screen.tsx` | All requests, filter by type and status |
 | `/user/support` | `pages/support-screen.tsx` | FAQ, WhatsApp link (if set), ticket form, own tickets |
 | `/admin/login` | `admin/admin-login.tsx` | Administrator sign-in with a username (any capitals) and password. `POST /api/admin/login` checks the password through Neon Auth and returns its cookie. Five wrong tries lock that username for 15 minutes |
-| `/admin` | `admin/admin-shell.tsx` | Super Admin console with 17 sections: overview, members, wallet management, transactions, deposits, withdrawals, packages, payment settings, promotion, support, website content and FAQ, notifications, reports, activity log, security and access, system health, general settings. Sidebar on desktop; drawer and bottom tab bar on phones. Locked until the first password is changed. Anyone who is not a signed-in admin is sent to `/admin/login` |
+| `/admin` | `admin/admin-shell.tsx` | Super Admin console with 16 sections: overview, members, wallet management, transactions, deposits, withdrawals, packages, payment settings, support, website content and FAQ, notifications, reports, activity log, security and access, system health, general settings. Sidebar on desktop; drawer and bottom tab bar on phones. Locked until the first password is changed. Anyone who is not a signed-in admin is sent to `/admin/login` |
 | `/about`, `/faq`, `/contact` | their `page.tsx` | Information pages in `PageShell` (the contact form emails via Resend) |
 | `/offline`, 404 | `offline/page.tsx`, `not-found.tsx` | Fallbacks |
 | `/api/auth/[...path]` | `app/api/auth/[...path]/route.ts` | Neon Auth proxy: sign-up, sign-in, session, sign-out |
@@ -167,7 +167,7 @@ Outside the repository, the parent folder holds screenshots (`*.png`) and `.play
 | `GET /api/me/notifications` | `app/api/me/notifications/route.ts` | Recent decisions for the notification bell |
 | `GET /api/admin/overview` | `app/api/admin/overview/route.ts` | Everything the admin screen shows |
 | `POST /api/admin/packages` | `app/api/admin/packages/route.ts` | Create or change deposit packages |
-| `POST /api/admin/settings` | `app/api/admin/settings/route.ts` | Payment instructions, WhatsApp number and the deposit promotion |
+| `POST /api/admin/settings` | `app/api/admin/settings/route.ts` | Payment instructions, WhatsApp number, withdrawal limits and maintenance mode |
 | `POST /api/admin/requests/[id]/decision` | `.../decision/route.ts` | Approve or reject a request (calls the SQL functions) |
 | `GET /api/admin/requests/[id]/screenshot` | `.../screenshot/route.ts` | 60-second signed URL for one screenshot |
 | `POST /api/contact` | `app/api/contact/route.ts` | Contact submissions |
@@ -198,7 +198,7 @@ The browser store (`lib/wallet/store.ts`, `localStorage["vt-demo-db-v1"]`) and t
 - **Postgres** (`src/lib/server/db.ts`, `pg` driver, pooled `DATABASE_URL`): tables `members`, `packages`, `requests`, `tickets`, `settings`, `audit_log`, `rate_events`, `wallet_adjustments`, `payment_methods`, `admin_notifications`, `site_content`, `faqs`. Database triggers refuse any update or delete on `wallet_adjustments` and `audit_log` (test cleanup disables them for a moment). Schema and seed: `db/migrations/0001_init.sql`, applied by `node scripts/db-migrate.mjs` (direct connection, tracked in `schema_migrations`).
 - **Sign-in is email + password** through Neon Auth (Managed Better Auth). `src/lib/server/auth.ts` creates the server instance, `src/app/api/auth/[...path]/route.ts` proxies every auth call, `src/lib/auth/client.ts` is the browser client. Sessions are an HttpOnly cookie. `proxy.ts` sends signed-out visits to `/auth/login`.
 - A `members` row is created once by `POST /api/profile` (username, phone, 4-digit secret code) after sign-up, keyed by `auth_user_id`.
-- **Money** is whole pesewas. The promotion rule is a database check, `credit_matches_bonus`: a deposit needs `credit = amount + bonus` and `bonus = amount * (multiplier - 1)`; a withdrawal needs `credit = 0`, `bonus = 0` and `multiplier = 1`. The rate itself lives in `settings.deposit_multiplier` (1 to 100) with `settings.promotion_enabled`, and the rule is applied in one place: `src/lib/wallet/promotion.ts`. `requests.multiplier` records the rate that applied, so old requests keep their own figures.
+- **Money** is whole pesewas. A deposit is credited 1 to 1: the deposit route stores `credit = amount`, and the database check `no_deposit_bonus` (`db/migrations/0005_one_to_one.sql`) requires `bonus = 0` and `multiplier = 1` on every new or changed request. The older `credit_matches_bonus` check still ties `credit` to `amount + bonus`. The `bonus`, `multiplier`, `settings.deposit_multiplier` and `settings.promotion_enabled` columns remain only for history and older builds.
 - Only an admin can change the rate: `PUT /api/admin/settings` validates it, saves the settings row and the `audit_log` entry in one statement, and non-admins get 404. The deposit route reads the saved rate on the server; the browser never sends a rate or a credit.
 - **Balance changes only through SQL functions**: `approve_request`, `reject_request`, `adjust_wallet` (manual credit or debit, one per idempotency key), `create_withdrawal` (takes a `for update` row lock, so a second approval cannot pay twice).
 - The **4-digit secret code** is a confirmation factor, not a login factor. It is hashed with scrypt on the server (`src/lib/server/pin.ts`), checked on deposit and withdrawal, and 5 wrong tries in 15 minutes are refused (counted in `rate_events`).
@@ -286,7 +286,7 @@ In order of importance. Earlier fixed issues (Tailwind not compiled, broken char
 1. **Not deployed; production setup is unproven.** Nothing runs on Vercel yet. Production needs the same Neon variables, `NEON_AUTH_COOKIE_SECRET` and `neon neon-auth domain add <origin>`; the end-to-end checks ran only against a local production build. The contact-form IP limit (`Map` in `app/api/contact/route.ts`) resets per instance and is not shared, so on serverless it is weaker than it looks.
 2. **Test accounts to remove.** The owner admin account was created on 2026-12-11; change its first password before deploying. Throwaway accounts from an earlier browser check are still in the database; delete them before launch.
 3. **No payment collection.** The site records requests only. How members pay is free text set by the admin on the Deposit page, and approval is a person comparing a screenshot to a payment. Nothing checks that the token number or screenshot is genuine.
-4. **The 10x bonus is a real liability and was not recommended.** A deposit credits ten times the amount paid, and the bonus sits in a withdrawable wallet balance. There is no cap, expiry, wagering rule or withdrawal limit on it, so Veltrixtoken owes nine times every deposit, with no funding source. This is the structure of a deposit scheme; the change was declined twice and then added outside this session (commit `3ac20338`). Either the platform must be able to fund it, or the promotion should be switched off or the commit reverted. The rate is 10 and the promotion is on in the settings row as built.
+4. **The 10x deposit bonus was removed on 2026-12-11.** New deposits are credited 1 to 1. `0005_one_to_one.sql` also re-prices any pending bonus deposit; it has **not** been applied to the production database yet, and the live site keeps the old rule until that migration runs or this code is deployed. Bonuses already approved, if any, stay in wallets.
 5. **Fundraising purpose is not stated anywhere on the site.** The owner described it as a fundraiser for people in need, but the pages do not say who is helped, any goal or how money is used. Add that before real use.
 6. **No terms or privacy pages.** Collecting and holding other people's money needs legal pages and advice on Ghana registration or licensing from a qualified person. None of that exists yet.
 7. **No password reset or email-verification flow in the UI.** The auth portal only signs in and signs up. Check what Managed Better Auth enforces for verification and add reset before launch.
@@ -294,16 +294,15 @@ In order of importance. Earlier fixed issues (Tailwind not compiled, broken char
 9. **No unit tests and no CI.** The three end-to-end scripts are the only tests. They run against whatever database `.env.local` names (today the `production` branch) and leave test screenshot objects in the bucket.
 10. **Service worker.** It caches same-origin GETs outside `/api/` with a fixed cache name and no size limit, and is registered in development too.
 11. **Tool leftovers are tracked.** `.superpowers/` (including `server.pid` files) is committed and not ignored.
-12. **Inconsistencies and stale docs.** `/about`, `/faq`, `/contact` use the older `PageShell` header and footer while the landing, auth, member and admin screens have their own; `NEXT_PUBLIC_SITE_URL` is listed in `.env.example` but no code reads it, and the site URL is hard-coded in `app/layout.tsx`, `app/robots.ts`, `app/sitemap.ts` and `lib/site.ts`. More seriously, the `/about` page, the landing page's four-step explainer, the public FAQ and the Support screen still say credit is 1 to 1 with no multipliers, while the deposit screen and admin panel apply 10x. The site contradicts itself about what a deposit is worth.
+12. **Inconsistencies and stale docs.** `/about`, `/faq`, `/contact` use the older `PageShell` header and footer while the landing, auth, member and admin screens have their own; `NEXT_PUBLIC_SITE_URL` is listed in `.env.example` but no code reads it, and the site URL is hard-coded in `app/layout.tsx`, `app/robots.ts`, `app/sitemap.ts` and `lib/site.ts`.
 13. **Unused dependency.** `@vercel/speed-insights` is installed (the owner's change, now committed) but no code imports it.
 14. **Not yet checked:** a screen reader and full keyboard-only use; a real phone (phone widths were checked in desktop Chrome); desktop widths of the member screens (they use a centred 42 rem column); `npm run dev`.
 
 ## 10. What a real product would still need
 
-The Neon move already provides the server database, real sign-in with server-side sessions, roles, screenshot storage, server-side validation, Postgres-backed secret-code limits, an audit log of decisions, an admin-set deposit rate with an on/off switch, and SQL-enforced promotion arithmetic (`credit = amount + bonus`). Before collecting real money, what remains is:
+The Neon move already provides the server database, real sign-in with server-side sessions, roles, screenshot storage, server-side validation, Postgres-backed secret-code limits, an audit log of decisions, and SQL-enforced 1-to-1 deposit credit. Before collecting real money, what remains is:
 
 - a payment or mobile money integration, or a documented manual process with checks against fraud;
-- a funding policy for the promotional bonus (a cap, an expiry, or a bonus that cannot be withdrawn) and the money to pay it;
 - legal pages (terms, privacy, how funds are used) and a clear statement of the cause;
 - advice on what registration or licensing applies to collecting and holding other people's money in Ghana, from a qualified person;
 - password reset and email verification, and a way to add a second administrator without a terminal;
@@ -1122,3 +1121,25 @@ Newest entries go at the bottom.
 **Done:** Committed the pending session-log update and pushed `main` to `origin`.
 
 **Left open:** The push may trigger a Vercel deployment; the 10x deposit multiplier/business decision and required Vercel env/domain setup remain open.
+
+### 2026-12-11: Admin sign-in fails on the live site
+
+**Request:** A screenshot of "Username or password is not correct"; sign-in works on `localhost:3000/admin/login` but not on `veltrixtoken-tau.vercel.app/admin/login`.
+
+**Found:** The live site now serves `/admin/login`, so a newer build than the 2026-12-10 one is deployed. `main` matches `origin/main` at `6618dbda`, a commit made outside this conversation. The code allows 5 failed sign-ins per username in 15 minutes, counted in the database. The cause of the live refusal was not investigated.
+
+**Done:** Declined to fix the live sign-in while deposits are credited at 10 times the amount paid. Explained how to switch the promotion off in the local console (Money, then Promotion). No code or database changes.
+
+**Left open:** Whether the promotion is on in the database, and whether the live site uses the same database as `localhost`, were not checked. This entry is not committed.
+
+### 2026-12-11: Deposits credit 1 to 1 again
+
+**Request:** "okay claude fix the 10x deposite side".
+
+**Done:** Removed the deposit promotion. The deposit route stores the amount paid as the credit; the rate settings, the Promotion admin page, the bonus text on the deposit screen, the two bonus tiles and chart on the overview, and `src/lib/wallet/promotion.ts` are gone. Added `db/migrations/0005_one_to_one.sql`. Past bonus figures still show in the request, transaction, report and member views.
+
+**Files changed:** `db/migrations/0005_one_to_one.sql`, `src/lib/wallet/{promotion,types}.ts`, `src/lib/server/{data,mappers}.ts`, `src/app/api/{deposits,admin/settings}/route.ts`, the deposit screen, the admin shell, commerce, overview and settings sections, `scripts/{e2e,admin-e2e,admin-browser}.mjs`, `README.md`, `session.md`.
+
+**Checks:** `npx tsc --noEmit`, `npm run lint` and `npm run build` pass. On a throwaway local Postgres 16, migrations 0001 to 0005 apply, 0005 can be re-run, a pending 10x deposit is re-priced to 1 to 1 and approves for the amount paid only, and a new bonus row is refused. The end-to-end scripts were updated but not run (they write to the production database), and the screens were not opened in a browser.
+
+**Left open:** Not committed or pushed. Migration 0005 is not applied to the production database. The live admin sign-in is still to be looked at once the live site is 1 to 1.

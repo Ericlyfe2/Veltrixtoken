@@ -1,6 +1,6 @@
 /**
  * End-to-end check of the wired services: Neon Auth sign-up, Postgres rows, Object Storage
- * screenshots, the deposit promotion (credit = amount x rate, bonus kept apart) and the
+ * screenshots, 1-to-1 deposit credit (wallet credit = amount paid) and the
  * duplicate-credit guards. Run it against a running app:
  *   npm start            (in another terminal)
  *   node scripts/e2e.mjs
@@ -135,13 +135,13 @@ let me = await loadMember();
 check("db: /api/me returns the member", me?.member?.email === memberEmail, `balance ${me?.member?.balance}`);
 check("db: seed packages are readable", me?.packages?.length === 4, `${me?.packages?.length} packages`);
 check("db: a new wallet starts at zero", me?.member?.balance === 0);
-check("promo: the default rate is 10x and on", me?.settings?.depositMultiplier === 10 && me?.settings?.promotionEnabled === true);
+check("credit: settings offer no deposit rate", me?.settings?.depositMultiplier === undefined && me?.settings?.promotionEnabled === undefined);
 
 /* ---------- 2. non-admin gets 404 ---------- */
 const forbidden = await member.json("/api/admin/overview");
 check("admin: a member gets 404", forbidden.status === 404, `status ${forbidden.status}`);
 const forbiddenSettings = await member.json("/api/admin/settings", "PUT", { depositMultiplier: 1000 });
-check("admin: a member cannot change the promotion", forbiddenSettings.status === 404, `status ${forbiddenSettings.status}`);
+check("admin: a member cannot change the settings", forbiddenSettings.status === 404, `status ${forbiddenSettings.status}`);
 
 /* ---------- 3. promote the second account to admin ---------- */
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL });
@@ -155,21 +155,11 @@ const overview = await overviewRes.json();
 check("admin: overview loads for an admin", overviewRes.ok, `status ${overviewRes.status}`);
 check("admin: overview counts bonus paid and promised", typeof overview.promotionTotals?.bonusPaid === "number");
 
-/* ---------- 4. the promotion cannot be set to a bad value, and saves when valid ---------- */
-const badRate = await admin.json("/api/admin/settings", "PUT", { depositMultiplier: 0, promotionEnabled: true });
-check("promo: a rate below 1 is refused", badRate.status === 400, `status ${badRate.status}`);
-const tooBig = await admin.json("/api/admin/settings", "PUT", { depositMultiplier: 101, promotionEnabled: true });
-check("promo: a rate above 100 is refused", tooBig.status === 400, `status ${tooBig.status}`);
-const changedRate = await admin.json("/api/admin/settings", "PUT", { depositMultiplier: 11, promotionEnabled: true });
-check("promo: a new rate saves", changedRate.ok && (await changedRate.json()).depositMultiplier === 11);
-me = await loadMember();
-check("promo: the member reads the live rate", me.settings.depositMultiplier === 11 && me.settings.promotionEnabled === true);
-const auditRows = await client.query("select count(*)::int as n from audit_log where action = 'update_promotion'");
-check("promo: the change is in the audit log", auditRows.rows[0].n >= 1, `${auditRows.rows[0].n} entries`);
-const savedRate = await admin.json("/api/admin/settings", "PUT", { depositMultiplier: 10, promotionEnabled: true });
-check("promo: rate saved back to 10x", savedRate.ok && (await savedRate.json()).depositMultiplier === 10);
+/* ---------- 4. no setting can turn a deposit bonus back on ---------- */
+const askForRate = await admin.json("/api/admin/settings", "PUT", { depositMultiplier: 10, promotionEnabled: true });
+check("credit: a rate sent by an admin is ignored", askForRate.ok && (await askForRate.json()).depositMultiplier === undefined, `status ${askForRate.status}`);
 
-/* ---------- 5. calculation: every listed amount gets exactly ten times the credit ---------- */
+/* ---------- 5. calculation: every listed amount is credited exactly as paid ---------- */
 const cases = [10, 20, 50, 100, 200, 500, 1000];
 let expectedBalance = 0;
 const sample = {};
@@ -178,14 +168,13 @@ for (const cedis of cases) {
   const pkg = await ensurePackage(cedis);
   const usedToken = nextToken();
   const { res, body } = await submitDeposit(pkg.id, usedToken);
-  check(`promo: ${cedis} cedi deposit is saved`, res.ok, `${res.status} ${body?.error ?? ""}`);
+  check(`credit: ${cedis} cedi deposit is saved`, res.ok, `${res.status} ${body?.error ?? ""}`);
   const paid = cedis * 100;
   check(
-    `promo: ${cedis} cedi deposit is ${paid} paid + ${paid * 9} bonus`,
-    body?.amount === paid && body?.bonus === paid * 9 && body?.credit === paid * 10,
+    `credit: ${cedis} cedi deposit is credited ${paid} with no bonus`,
+    body?.amount === paid && body?.bonus === 0 && body?.credit === paid && body?.multiplier === 1,
     `${body?.amount} + ${body?.bonus} = ${body?.credit}`,
   );
-  check(`promo: ${cedis} cedi deposit records its rate`, body?.multiplier === 10, `${body?.multiplier}`);
   if (cedis === 100) {
     sample.deposit = body;
     sample.token = usedToken;
@@ -193,8 +182,8 @@ for (const cedis of cases) {
   if (!body?.id) continue;
 
   const { res: approveRes } = await decide(body.id, "approved");
-  check(`promo: ${cedis} cedi deposit is approved`, approveRes.ok, `status ${approveRes.status}`);
-  expectedBalance += paid * 10;
+  check(`credit: ${cedis} cedi deposit is approved`, approveRes.ok, `status ${approveRes.status}`);
+  expectedBalance += paid;
   me = await loadMember();
   check(`wallet: balance is ${expectedBalance} after ${cedis} cedis`, me.member.balance === expectedBalance, `balance ${me.member.balance}`);
 
@@ -204,26 +193,21 @@ for (const cedis of cases) {
   check(`wallet: balance stays ${expectedBalance} after the second approval`, me.member.balance === expectedBalance);
 }
 
-/* ---------- 6. the acceptance case: GH₵100 -> 100 paid + 900 bonus = 1,000 credit ---------- */
-check(
-  "promo: GH₵100 gives GH₵100 deposit, GH₵900 bonus and GH₵1,000 credit",
-  sample.deposit?.amount === 10000 && sample.deposit?.bonus === 90000 && sample.deposit?.credit === 100000,
-  `${sample.deposit?.amount} + ${sample.deposit?.bonus} = ${sample.deposit?.credit}`,
-);
+/* ---------- 6. the database itself refuses a bonus ---------- */
 const stored = await client.query("select amount, bonus, credit, multiplier, status from requests where id = $1", [sample.deposit?.id]);
 const storedRow = stored.rows[0];
 check(
-  "db: the row keeps the deposit and the bonus apart",
-  storedRow?.amount === 10000 && storedRow?.bonus === 90000 && storedRow?.credit === 100000 && storedRow?.status === "approved",
+  "db: the stored credit is the amount paid",
+  storedRow?.amount === 10000 && storedRow?.bonus === 0 && storedRow?.credit === 10000 && storedRow?.status === "approved",
   JSON.stringify(storedRow),
 );
 let blocked = false;
 try {
-  await client.query("update requests set credit = amount where id = $1", [sample.deposit.id]);
+  await client.query("update requests set credit = amount * 10, bonus = amount * 9, multiplier = 10 where id = $1", [sample.deposit.id]);
 } catch (error) {
-  blocked = /credit_matches_bonus/.test(error.message);
+  blocked = /no_deposit_bonus/.test(error.message);
 }
-check("db: the database refuses credit that does not match amount + bonus", blocked);
+check("db: the database refuses a deposit bonus", blocked);
 
 /* ---------- 7. duplicate token, wrong secret code ---------- */
 const reusePackage = await ensurePackage(10);
@@ -264,22 +248,6 @@ check("db: reject works", rejected.res.ok, `status ${rejected.res.status}`);
 me = await loadMember();
 check("wallet: a rejected deposit credits nothing", me.member.balance === expectedBalance, `balance ${me.member.balance}`);
 
-/* ---------- 10. switching the promotion off falls back to 1 to 1 ---------- */
-const off = await admin.json("/api/admin/settings", "PUT", { depositMultiplier: 10, promotionEnabled: false });
-check("promo: the promotion can be switched off", off.ok);
-const plain = await submitDeposit((await ensurePackage(50)).id);
-check(
-  "promo: with the promotion off a deposit is credited 1 to 1",
-  plain.body?.credit === plain.body?.amount && plain.body?.bonus === 0 && plain.body?.multiplier === 1,
-  `${plain.body?.amount} + ${plain.body?.bonus} = ${plain.body?.credit}`,
-);
-const backOff = await admin.json("/api/admin/settings", "PUT", { depositMultiplier: 10, promotionEnabled: true });
-check("promo: the promotion is switched back on", backOff.ok);
-const plainApproved = await decide(plain.body.id, "approved");
-expectedBalance += plain.body.amount;
-me = await loadMember();
-check("wallet: the 1-to-1 deposit adds only the amount paid", plainApproved.res.ok && me.member.balance === expectedBalance, `balance ${me.member.balance}`);
-
 /* ---------- 11. screenshot through a signed URL ---------- */
 const shotRes = await admin.json(`/api/admin/requests/${sample.deposit.id}/screenshot`);
 const shot = await shotRes.json();
@@ -313,8 +281,8 @@ check("db: ticket saved", ticketRes.ok, `status ${ticketRes.status}`);
 const afterTicket = await (await admin.json("/api/admin/overview")).json();
 check("admin: ticket is in the admin list", Boolean(afterTicket.tickets?.find((t) => t.subject === "e2e subject")));
 check(
-  "admin: the queue shows the credit and the bonus",
-  afterTicket.requests?.some((r) => r.id === sample.deposit.id && r.credit === 100000 && r.bonus === 90000),
+  "admin: the queue shows the credit",
+  afterTicket.requests?.some((r) => r.id === sample.deposit.id && r.credit === 10000 && r.bonus === 0),
 );
 
 const savedSettings = await admin.json("/api/admin/settings", "PUT", { paymentInstructions: "Pay to e2e test account", whatsappNumber: "233241234567" });
@@ -358,7 +326,7 @@ await client.query("delete from requests where member_id in (select id from memb
 await client.query("delete from rate_events");
 await client.query("delete from members where email = any($1)", [[memberEmail, adminEmail]]);
 await client.query(
-  "update settings set payment_instructions = '', whatsapp_number = '', deposit_multiplier = 10, promotion_enabled = true where id = true",
+  "update settings set payment_instructions = '', whatsapp_number = '' where id = true",
 );
 await client.end();
 

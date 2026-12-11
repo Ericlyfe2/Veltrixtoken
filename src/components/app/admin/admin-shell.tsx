@@ -12,7 +12,6 @@ import {
   BellRing,
   ChevronDown,
   CreditCard,
-  Gift,
   Globe,
   HandCoins,
   HeartPulse,
@@ -63,7 +62,6 @@ const NAV = [
   { value: "withdrawals", label: "Withdrawals", icon: HandCoins, group: "Money" },
   { value: "packages", label: "Deposit packages", icon: Layers, group: "Money" },
   { value: "payments", label: "Payment settings", icon: CreditCard, group: "Money" },
-  { value: "promotion", label: "Promotion", icon: Gift, group: "Money" },
   { value: "support", label: "Support tickets", icon: LifeBuoy, group: "Service" },
   { value: "content", label: "Website content", icon: Globe, group: "Service" },
   { value: "notifications", label: "Notifications", icon: BellRing, group: "Service" },
@@ -530,7 +528,6 @@ function AdminShellInner() {
                 {section === "withdrawals" ? <RequestsSection key="withdrawal" type="withdrawal" /> : null}
                 {section === "packages" ? <CommerceSection view="packages" /> : null}
                 {section === "payments" ? <CommerceSection view="payments" /> : null}
-                {section === "promotion" ? <CommerceSection view="promotion" /> : null}
                 {section === "support" ? <SupportSection /> : null}
                 {section === "content" ? <ContentSection /> : null}
                 {section === "notifications" ? <NotificationsSection onOpen={openNotification} onChanged={loadNotifications} /> : null}

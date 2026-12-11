@@ -1,4 +1,3 @@
-import { clampMultiplier, DEPOSIT_CREDIT_MULTIPLIER } from "@/lib/wallet/promotion";
 import type { DepositPackage, Member, RequestStatus, RequestType, Settings, Ticket, WalletRequest } from "@/lib/wallet/types";
 
 /** Rows as Postgres returns them. */
@@ -67,8 +66,6 @@ export interface TicketRow {
 export interface SettingsRow {
   payment_instructions: string;
   whatsapp_number: string;
-  deposit_multiplier: number;
-  promotion_enabled: boolean;
   support_email?: string;
   withdraw_min?: number;
   withdraw_max?: number;
@@ -142,8 +139,6 @@ export function toSettings(row: SettingsRow | null): Settings {
   return {
     paymentInstructions: row?.payment_instructions ?? "",
     whatsappNumber: row?.whatsapp_number ?? "",
-    depositMultiplier: clampMultiplier(row?.deposit_multiplier ?? DEPOSIT_CREDIT_MULTIPLIER),
-    promotionEnabled: row?.promotion_enabled ?? true,
     supportEmail: row?.support_email ?? "",
     withdrawMin: row?.withdraw_min ?? 1000,
     withdrawMax: row?.withdraw_max ?? 1_000_000,

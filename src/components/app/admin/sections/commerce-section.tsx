@@ -2,24 +2,21 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Pencil, Plus, Trash2 } from "lucide-react";
 import { adminApi } from "@/lib/admin/api";
-import type { AdminStats, AuditEntry, PaymentMethod } from "@/lib/admin/types";
+import type { PaymentMethod } from "@/lib/admin/types";
 import type { DepositPackage, Settings } from "@/lib/wallet/types";
-import { formatDateTime, formatMoney } from "@/lib/wallet/format";
+import { formatMoney } from "@/lib/wallet/format";
 import { cn } from "@/lib/utils";
 import { Badge, Card, Confirm, Empty, ErrorBox, Label, Loading, Modal, PageHeader, button, buttonDanger, buttonQuiet, input, useToast } from "../kit";
 
-export function CommerceSection({ view }: { view: "packages" | "payments" | "promotion" }) {
+export function CommerceSection({ view }: { view: "packages" | "payments" }) {
   const [settings, setSettings] = useState<Settings | null>(null);
-  const [stats, setStats] = useState<AdminStats | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
-    const result = await adminApi.stats(30);
-    if (!result.ok) setError(result.error);
-    else setStats(result.value);
     const overview = await fetch("/api/admin/overview").then((r) => r.json()).catch(() => null);
     if (overview?.settings) setSettings(overview.settings);
+    else setError("The money settings could not load.");
   }, []);
 
   useEffect(() => {
@@ -27,16 +24,15 @@ export function CommerceSection({ view }: { view: "packages" | "payments" | "pro
   }, [load]);
 
   if (error) return <ErrorBox message={error} onRetry={() => void load()} />;
-  if (!settings || !stats) return <Loading label="Loading money settings…" />;
+  if (!settings) return <Loading label="Loading money settings…" />;
 
-  if (view === "packages") return <Packages settings={settings} />;
-  if (view === "payments") return <Payments settings={settings} onSaved={load} />;
-  return <Promotion settings={settings} stats={stats} onSaved={load} />;
+  if (view === "packages") return <Packages />;
+  return <Payments settings={settings} onSaved={load} />;
 }
 
 /* ---------- packages ---------- */
 
-function Packages({ settings }: { settings: Settings }) {
+function Packages() {
   const toast = useToast();
   const [rows, setRows] = useState<DepositPackage[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -45,8 +41,6 @@ function Packages({ settings }: { settings: Settings }) {
   const [editing, setEditing] = useState<DepositPackage | null>(null);
   const [deleting, setDeleting] = useState<DepositPackage | null>(null);
   const [busy, setBusy] = useState(false);
-
-  const rate = settings.promotionEnabled ? settings.depositMultiplier : 1;
 
   const load = useCallback(async () => {
     const result = await fetch("/api/admin/overview").then((r) => r.json()).catch(() => null);
@@ -96,7 +90,7 @@ function Packages({ settings }: { settings: Settings }) {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Deposit packages" description="Amounts a member can pick. The deposit page shows active packages only, at the live credit rate." />
+      <PageHeader title="Deposit packages" description="Amounts a member can pick. The deposit page shows active packages only." />
       {error ? <ErrorBox message={error} onRetry={() => void load()} /> : null}
       <Card>
         {!rows ? (
@@ -112,7 +106,7 @@ function Packages({ settings }: { settings: Settings }) {
                     {formatMoney(p.amount)} {p.name ? <span className="text-xs font-semibold text-text-muted">· {p.name}</span> : null}
                   </p>
                   <p className="text-xs text-text-muted">
-                    Credits {formatMoney(p.amount * rate)} at {rate}× · order {p.sortOrder ?? 0} · {p.active ? "shown" : "hidden"}
+                    Credits {formatMoney(p.amount)} · order {p.sortOrder ?? 0} · {p.active ? "shown" : "hidden"}
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -465,144 +459,6 @@ function Payments({ settings, onSaved }: { settings: Settings; onSaved: () => Pr
             await onSaved();
           }
         }}
-      />
-    </div>
-  );
-}
-
-/* ---------- promotion ---------- */
-
-function Promotion({ settings, stats, onSaved }: { settings: Settings; stats: AdminStats; onSaved: () => Promise<void> }) {
-  const toast = useToast();
-  const [rate, setRate] = useState(String(settings.depositMultiplier));
-  const [enabled, setEnabled] = useState(settings.promotionEnabled);
-  const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [packages, setPackages] = useState<DepositPackage[]>([]);
-  const [history, setHistory] = useState<AuditEntry[]>([]);
-
-  useEffect(() => {
-    void adminApi.audit("update_promotion").then((r) => {
-      if (r.ok) setHistory(r.value.rows);
-    });
-  }, [settings]);
-
-  useEffect(() => {
-    fetch("/api/admin/overview")
-      .then((r) => r.json())
-      .then((d) => setPackages(d.packages ?? []))
-      .catch(() => setPackages([]));
-  }, []);
-
-  async function save() {
-    setBusy(true);
-    const result = await adminApi.saveSettings({ depositMultiplier: Number(rate), promotionEnabled: enabled });
-    setBusy(false);
-    setConfirm(false);
-    if (!result.ok) return toast.push("error", result.error);
-    toast.push("success", "Promotion saved. New deposits use the new rate.");
-    await onSaved();
-  }
-
-  const live = enabled ? Number(rate) || 1 : 1;
-
-  return (
-    <div className="space-y-4">
-      <PageHeader title="Promotion" description="The deposit credit rate. A change applies to new deposits only." />
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Card>
-          <p className="text-xs uppercase tracking-wide text-text-muted">Bonus credited</p>
-          <p className="font-display text-2xl font-extrabold text-text">{formatMoney(stats.promotion.bonusPaid)}</p>
-          <p className="text-xs text-text-muted">Real wallet money promised so far</p>
-        </Card>
-        <Card>
-          <p className="text-xs uppercase tracking-wide text-text-muted">Promised on pending</p>
-          <p className="font-display text-2xl font-extrabold text-amber-500">{formatMoney(stats.promotion.bonusPending)}</p>
-        </Card>
-        <Card>
-          <p className="text-xs uppercase tracking-wide text-text-muted">Credited this month</p>
-          <p className="font-display text-2xl font-extrabold text-text">{formatMoney(stats.promotion.bonusPaidMonth)}</p>
-        </Card>
-      </div>
-
-      <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-400">
-        <AlertTriangle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
-        <p>
-          The bonus is withdrawable wallet money. Every cedis of bonus is a liability Veltrixtoken must fund. This page does not
-          prove the business has the money to pay it. Turn the promotion off at once if it is not funded.
-        </p>
-      </div>
-
-      <Card title="Rate and switch">
-        <form
-          className="space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setConfirm(true);
-          }}
-        >
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="rate">Credit rate (1 to 100)</Label>
-              <input id="rate" inputMode="numeric" value={rate} onChange={(e) => setRate(e.target.value.replace(/\D/g, ""))} className={input} />
-              <p className="mt-1 text-xs text-text-muted">A member who pays GH₵ 100 gets GH₵ {((Number(rate) || 1) * 100).toLocaleString()} in the wallet.</p>
-            </div>
-            <label className="flex items-center gap-2 self-center text-sm font-semibold text-text">
-              <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} className="h-5 w-5 accent-[var(--color-primary)]" />
-              Promotion is on
-            </label>
-          </div>
-          <button type="submit" disabled={busy} className={button}>Save promotion</button>
-        </form>
-      </Card>
-
-      <Card title="Effect on each package" subtitle={`At the current ${live}× rate`}>
-        {packages.length === 0 ? (
-          <Empty>No packages yet.</Empty>
-        ) : (
-          <ul className="divide-y divide-border/60 text-sm">
-            {packages.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span className="font-semibold text-text">{formatMoney(p.amount)} paid</span>
-                <span className="text-text-muted">
-                  bonus {formatMoney(p.amount * (live - 1))} → credit <strong className="text-text">{formatMoney(p.amount * live)}</strong>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-
-      <Card title="Configuration history" subtitle="Every change to the rate or the switch.">
-        {history.length === 0 ? (
-          <Empty>The promotion has not been changed here yet.</Empty>
-        ) : (
-          <ul className="divide-y divide-border/60 text-sm">
-            {history.slice(0, 10).map((h) => {
-              const after = (h.detail as { after?: Partial<Settings> } | null)?.after;
-              return (
-                <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                  <span className="font-semibold text-text">
-                    {after?.promotionEnabled ? `On at ${after.depositMultiplier}×` : "Switched off"}
-                  </span>
-                  <span className="text-xs text-text-muted">{h.actorName ?? "Unknown"} · {formatDateTime(h.createdAt)}</span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Card>
-
-      <Confirm
-        open={confirm}
-        danger
-        title="Save this promotion?"
-        body={`New deposits will credit ${live}× the amount paid. Requests that already exist keep the rate they were saved with.`}
-        confirmLabel="Save promotion"
-        busy={busy}
-        onCancel={() => setConfirm(false)}
-        onConfirm={() => void save()}
       />
     </div>
   );

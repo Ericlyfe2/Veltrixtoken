@@ -1,7 +1,6 @@
 import { ApiError, readJson, requireAdmin, route, str } from "@/lib/server/api";
 import { query } from "@/lib/server/db";
 import { readSettings } from "@/lib/server/data";
-import { MAX_DEPOSIT_MULTIPLIER, MIN_DEPOSIT_MULTIPLIER } from "@/lib/wallet/promotion";
 import type { Settings } from "@/lib/wallet/types";
 
 export const dynamic = "force-dynamic";
@@ -37,26 +36,14 @@ export async function PUT(request: Request) {
     if (withdrawMin > withdrawMax) throw new ApiError("The smallest withdrawal cannot be more than the largest.");
 
     const maintenanceMode = body.maintenanceMode === undefined ? current.maintenanceMode : bool(body.maintenanceMode);
-    const promotionEnabled = body.promotionEnabled === undefined ? current.promotionEnabled : bool(body.promotionEnabled);
-    if (maintenanceMode === null || promotionEnabled === null) throw new ApiError("Choose a valid on or off value.");
+    if (maintenanceMode === null) throw new ApiError("Choose a valid on or off value.");
 
     const maintenanceMessage = body.maintenanceMessage === undefined ? current.maintenanceMessage : str(body.maintenanceMessage).trim().slice(0, 300);
     const announcement = body.announcement === undefined ? current.announcement : str(body.announcement).trim().slice(0, 300);
 
-    let multiplier = current.depositMultiplier;
-    if (body.depositMultiplier !== undefined) {
-      const value = body.depositMultiplier;
-      if (typeof value !== "number" || !Number.isInteger(value) || value < MIN_DEPOSIT_MULTIPLIER || value > MAX_DEPOSIT_MULTIPLIER) {
-        throw new ApiError(`Enter a whole number from ${MIN_DEPOSIT_MULTIPLIER} to ${MAX_DEPOSIT_MULTIPLIER} for the deposit rate.`);
-      }
-      multiplier = value;
-    }
-
     const after: Settings = {
       paymentInstructions: instructions,
       whatsappNumber: digits,
-      depositMultiplier: multiplier,
-      promotionEnabled,
       supportEmail,
       withdrawMin,
       withdrawMax,
@@ -65,27 +52,23 @@ export async function PUT(request: Request) {
       announcement,
     };
 
-    const promotionChanged = multiplier !== current.depositMultiplier || promotionEnabled !== current.promotionEnabled;
-
     // One statement, so the settings row and the audit entry cannot disagree.
     await query(
       `with saved as (
          update settings
-            set payment_instructions = $1, whatsapp_number = $2, deposit_multiplier = $3,
-                promotion_enabled = $4, support_email = $5, withdraw_min = $6, withdraw_max = $7,
-                maintenance_mode = $8, maintenance_message = $9, announcement = $10
+            set payment_instructions = $1, whatsapp_number = $2, support_email = $3,
+                withdraw_min = $4, withdraw_max = $5, maintenance_mode = $6,
+                maintenance_message = $7, announcement = $8
           where id = true
           returning id
        ), logged as (
          insert into audit_log (actor_id, action, detail)
-         values ($11::uuid, $12::text, $13::jsonb)
+         values ($9::uuid, 'update_settings', $10::jsonb)
        )
        select id from saved`,
       [
         after.paymentInstructions,
         after.whatsappNumber,
-        after.depositMultiplier,
-        after.promotionEnabled,
         after.supportEmail,
         after.withdrawMin,
         after.withdrawMax,
@@ -93,7 +76,6 @@ export async function PUT(request: Request) {
         after.maintenanceMessage,
         after.announcement,
         admin.id,
-        promotionChanged ? "update_promotion" : "update_settings",
         JSON.stringify({ before: current, after }),
       ],
     );

@@ -11,7 +11,6 @@ const SHORTCUTS = [
   { to: "content", label: "Site information" },
   { to: "payments", label: "Payment settings" },
   { to: "packages", label: "Deposit packages" },
-  { to: "promotion", label: "Promotion" },
   { to: "notifications", label: "Notifications" },
   { to: "access", label: "Security" },
 ] as const;

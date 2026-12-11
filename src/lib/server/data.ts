@@ -20,8 +20,7 @@ export async function activePackages() {
 
 export async function readSettings() {
   const row = await queryOne<SettingsRow>(
-    `select payment_instructions, whatsapp_number, deposit_multiplier, promotion_enabled,
-            support_email, withdraw_min, withdraw_max, maintenance_mode, maintenance_message, announcement
+    `select payment_instructions, whatsapp_number, support_email, withdraw_min, withdraw_max, maintenance_mode, maintenance_message, announcement
        from settings where id = true`,
   );
   return toSettings(row);

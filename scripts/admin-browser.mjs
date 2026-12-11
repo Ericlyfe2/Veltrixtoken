@@ -32,7 +32,7 @@ const people = {
   admin: { email: `ui-adm-${stamp}@example.com`, username: `uiadm${stamp.slice(-5)}`, phone: `054${stamp}` },
   member: { email: `ui-mem-${stamp}@example.com`, username: `uimem${stamp.slice(-5)}`, phone: `024${stamp}` },
 };
-const SECTIONS = ["overview", "members", "wallet", "transactions", "deposits", "withdrawals", "packages", "payments", "promotion", "support", "content", "notifications", "reports", "audit", "access", "health", "settings"];
+const SECTIONS = ["overview", "members", "wallet", "transactions", "deposits", "withdrawals", "packages", "payments", "support", "content", "notifications", "reports", "audit", "access", "health", "settings"];
 const WIDTHS = [375, 390, 430, 768, 1024, 1280, 1440, 1920];
 
 let passed = 0;

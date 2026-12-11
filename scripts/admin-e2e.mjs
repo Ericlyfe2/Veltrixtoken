@@ -235,8 +235,8 @@ try {
   const badLimits = await login.json("/api/admin/settings", "PUT", { withdrawMin: 500000, withdrawMax: 100 });
   check("settings: min above max is refused", badLimits.status === 400, `status ${badLimits.status}`);
 
-  const promo = await login.json("/api/admin/settings", "PUT", { depositMultiplier: 10, promotionEnabled: true });
-  check("settings: promotion saves", promo.ok && promo.body.depositMultiplier === 10);
+  const rate = await login.json("/api/admin/settings", "PUT", { depositMultiplier: 10, promotionEnabled: true });
+  check("settings: a deposit rate is ignored", rate.ok && rate.body.depositMultiplier === undefined);
 
   /* ---------- 8. support, notifications, health, reports ---------- */
 

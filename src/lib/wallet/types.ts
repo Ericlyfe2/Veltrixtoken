@@ -85,10 +85,6 @@ export interface Settings {
   paymentInstructions: string;
   /** Digits only, with country code. Empty hides the WhatsApp button. */
   whatsappNumber: string;
-  /** Deposit credit rate: 1 gives no bonus, 10 gives ten times the amount paid. */
-  depositMultiplier: number;
-  /** When false, every new deposit is credited 1 to 1 whatever the multiplier is. */
-  promotionEnabled: boolean;
   /** Reply-to address shown on the Support page. */
   supportEmail: string;
   /** Smallest and largest withdrawal, in pesewas. */

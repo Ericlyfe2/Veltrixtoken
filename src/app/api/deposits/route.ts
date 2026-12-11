@@ -6,7 +6,6 @@ import { requestRef, screenshotKey } from "@/lib/server/ids";
 import { toRequest, type PackageRow, type RequestRow } from "@/lib/server/mappers";
 import { verifyPin } from "@/lib/server/pin";
 import { putScreenshot } from "@/lib/server/storage";
-import { depositCredit } from "@/lib/wallet/promotion";
 import { MAX_SCREENSHOT_BYTES, SCREENSHOT_TYPES, normalizePhone, normalizeToken, validatePin } from "@/lib/wallet/validate";
 
 export const dynamic = "force-dynamic";
@@ -53,17 +52,13 @@ export async function POST(request: Request) {
     }
 
     let row: RequestRow | null = null;
-    // The multiplier is read here, on the server, and copied onto the request.
-    // A later change of the rate does not move money on an existing deposit.
-    const settings = await readSettings();
-    const { bonus, credit, multiplier } = depositCredit(pkg.amount, settings.depositMultiplier, settings.promotionEnabled);
-    if (credit > 2_000_000_000) throw new ApiError("This package is too large for the current promotion. Ask support.", 400);
     try {
       row = await queryOne<RequestRow>(
-        `insert into requests (ref, member_id, type, status, amount, credit, bonus, multiplier, phone, token_number)
-         values ($1, $2, 'deposit', 'pending', $3, $4, $5, $6, $7, $8)
+        // Wallet credit is the money paid, 1 to 1. The database refuses anything else.
+        `insert into requests (ref, member_id, type, status, amount, credit, phone, token_number)
+         values ($1, $2, 'deposit', 'pending', $3, $3, $4, $5)
          returning *`,
-        [requestRef("DEP"), member.id, pkg.amount, credit, bonus, multiplier, phone, token],
+        [requestRef("DEP"), member.id, pkg.amount, phone, token],
       );
     } catch (error) {
       if ((error as { code?: string }).code === "23505") {
@@ -89,7 +84,7 @@ export async function POST(request: Request) {
     await query("insert into audit_log (actor_id, action, target_id, detail) values ($1, 'create_deposit', $2, $3)", [
       member.id,
       row.id,
-      JSON.stringify({ amount: row.amount, bonus: row.bonus, credit: row.credit, multiplier: row.multiplier }),
+      JSON.stringify({ amount: row.amount, credit: row.credit }),
     ]);
 
     return Response.json(toRequest(row));
