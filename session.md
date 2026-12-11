@@ -1104,3 +1104,21 @@ Newest entries go at the bottom.
 **Done:** Committed `public/sw.js` and `session.md` (including the notes from the earlier requests today) on branch `fix/service-worker-clone`.
 
 **Left open:** Not merged into `main` and not pushed.
+
+### 2026-12-11: Merge of the service worker fix
+
+**Request:** "Yes, merge it".
+
+**Done:** Fast-forwarded `main` from `2816a55f` to `2387d81c` (the service worker fix).
+
+**Checks:** `node --check public/sw.js` passes on `main`.
+
+**Left open:** The 10x deposit credit is still in the code.
+
+### 2026-12-11: Commit and push pending changes
+
+**Request:** "commit and push all".
+
+**Done:** Committed the pending session-log update and pushed `main` to `origin`.
+
+**Left open:** The push may trigger a Vercel deployment; the 10x deposit multiplier/business decision and required Vercel env/domain setup remain open.
