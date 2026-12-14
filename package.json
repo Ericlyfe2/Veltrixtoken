@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "protect": "node scripts/protect-deposit.mjs",
+    "predev": "node scripts/protect-deposit.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/protect-deposit.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"

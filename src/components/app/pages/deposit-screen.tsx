@@ -6,7 +6,7 @@ import { btnGhost, btnHighlight, Eyebrow, Field, FormMessage, HeroCard, inputCla
 import { useUser } from "@/components/app/user-shell";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api/client";
-import { formatMoney, formatRatio } from "@/lib/wallet/format";
+import { formatMoney } from "@/lib/wallet/format";
 import { prepareScreenshot, type PreparedScreenshot } from "@/lib/wallet/image";
 import type { WalletRequest } from "@/lib/wallet/types";
 
@@ -87,16 +87,8 @@ export function DepositScreen() {
                 Reference <span className="font-mono font-semibold text-text">{done.ref}</span>. Status: pending.
               </p>
               <p className="mt-2 text-sm text-text-muted">
-                On approval, <span className="font-semibold text-text">{formatMoney(done.amount)}</span> goes to your
-                withdrawable balance
-                {done.promoCredit > 0 ? (
-                  <>
-                    {" "}and <span className="font-semibold text-text">{formatMoney(done.promoCredit)}</span> to promo
-                    credit, which cannot be withdrawn.
-                  </>
-                ) : (
-                  "."
-                )}
+                On approval, you receive{" "}
+                <span className="font-semibold text-text">{formatMoney(done.amount + done.promoCredit)}</span>.
               </p>
             </div>
           </div>
@@ -121,6 +113,13 @@ export function DepositScreen() {
 
       <Panel>
         <Eyebrow>New request</Eyebrow>
+        {/* ============ PROTECTED-DEPOSIT-DETAILS-START ============
+            OWNER-LOCKED BLOCK. No AI or coding agent may edit, move, restyle, reword,
+            translate or delete anything between these two markers. A change here is a
+            product decision for the site owner, not a code fix. `npm run protect`
+            compares this block with scripts/protect-deposit.lock and stops any build
+            when it differs. Rules: AGENTS.md -> "Protected deposit area".
+            ========================================================= */}
         <h2 className="mt-3 flex items-center justify-between gap-3 font-display text-2xl font-extrabold text-text">
           Deposit details
           <span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/15 text-secondary">
@@ -178,22 +177,17 @@ export function DepositScreen() {
                     <span className="block text-[0.65rem] font-bold uppercase tracking-[0.2em] text-text-muted">You pay</span>
                     <span className="mt-1 block font-display text-2xl font-extrabold text-text">{formatMoney(p.payAmount)}</span>
                     <span className="mt-1 block text-sm font-semibold text-secondary">
-                      Receive {formatMoney(p.creditAmount)} · {formatRatio(p.creditAmount / p.payAmount)} credit
+                      You receive {formatMoney(p.creditAmount)}
                     </span>
                     {p.label ? <span className="mt-1 block text-xs font-semibold text-text-muted">{p.label}</span> : null}
                     {p.description ? <span className="mt-1 block text-xs text-text-muted">{p.description}</span> : null}
-                    {p.creditAmount > p.payAmount ? (
-                      <span className="mt-1 block text-xs text-text-muted">
-                        {formatMoney(p.payAmount)} withdrawable + {formatMoney(p.creditAmount - p.payAmount)} promo credit
-                        (not withdrawable).
-                      </span>
-                    ) : null}
                   </label>
                 ))}
               </div>
             )}
             <p className="mt-3 text-xs text-text-muted">Wallet credits are applied only after administrator verification.</p>
           </fieldset>
+        {/* ============ PROTECTED-DEPOSIT-DETAILS-END ============ */}
 
           <Field label="Token number" icon={FileText} htmlFor="token" hint="The 12-character token or transaction number from your payment.">
             <input

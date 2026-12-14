@@ -5,7 +5,7 @@ This file has two parts:
 1. **Project understanding** (sections 1 to 11): how the project works. Keep it current when the code changes.
 2. **Session log** (section 12): a dated record of everything done in the project. Add to it, don't rewrite it.
 
-Last updated: 2026-12-10
+Last updated: 2026-12-14
 
 ---
 
@@ -220,6 +220,14 @@ The browser store (`lib/wallet/store.ts`, `localStorage["vt-demo-db-v1"]`) and t
 ### Member screens
 `app/user/layout.tsx` renders `UserShell`. `proxy.ts` sends signed-out visits to `/auth/login` before the page renders; the shell then loads `GET /api/me` and provides `useUser()` (`data`, `member`, `refresh`) to the screens. It has the top bar (logo, theme, bell with recent decisions and an unread dot, sign out), the five-tab bottom navigation (`aria-current`) and the WhatsApp button. The demo banner was removed.
 
+#### Owner-locked deposit details block
+`components/app/pages/deposit-screen.tsx` holds one block the site owner locked on 2026-12-14. It runs from the comment `PROTECTED-DEPOSIT-DETAILS-START` to `PROTECTED-DEPOSIT-DETAILS-END` and holds the "Deposit details" heading with "All information is checked before your wallet is updated.", the "How to pay" panel and its wording, "Select deposit package", the package cards ("You pay" / "You receive") and "Wallet credits are applied only after administrator verification."
+
+- **No AI or coding agent may edit, move, restyle, reword, hide or delete anything inside it.** The same rule is in `AGENTS.md`, which every agent reads first.
+- `scripts/protect-deposit.mjs` hashes the block and compares it with `scripts/protect-deposit.lock`. `npm run dev` and `npm run build` run it first, so a changed block stops the app with the message "PROTECTED DEPOSIT AREA".
+- Only the owner changes the block. The owner then records the new version with `node scripts/protect-deposit.mjs --write`. An agent must never run `--write` to make a failing build pass.
+- The block shows only database values (`payAmount`, `creditAmount`, `label`, `description`). Package amounts are changed in the admin console, not in this code.
+
 ### Contact form and API
 1. `components/forms/contact-form.tsx` validates with `contactSchema` (name 2–80, valid email, subject 3–120, message 10–2000).
 2. It posts JSON to `/api/contact`.
@@ -281,6 +289,7 @@ The history therefore says little about how the code evolved. The filler commits
 | Recheck (2026-12-10, third review) | `npx tsc --noEmit` and `npm run lint` exit 0; `npm run build` succeeds and lists the same 31 routes. This review did not run `scripts/db-migrate.mjs`, `scripts/e2e.mjs`, `npm run dev` or any browser flow; the 105/105 row above is the earlier Codebuff run |
 | Admin console finish (2026-12-10) | Migration 0004 applied; type check, lint and build pass; on a local production build `admin-e2e.mjs` 94/94, `e2e.mjs` 105/105; `admin-browser.mjs` 61/61 (17 sections at 8 widths, dark and light) |
 | Package credit upgrade (2026-12-14) | Migrations 0006 and 0007 applied to the database. `npx tsc --noEmit` and `npm run lint` exit 0; `npm run build` succeeds and lists 31 routes. On a local production server `e2e.mjs` passed 99/99 (deposit A to D at 10x, snapshot, double approval, withdrawal hold, refund, permission checks) and `admin-e2e.mjs` passed 99/99. In Chrome: admin packages section at 1280 and 390 px (4 packages, pay/receive/ratio/order), live ratio preview (600 on a 250 package shows 2.4×), create, hide, delete, member deposit cards at 1280 and 390 px, and a real GH₵ 250 deposit approved through the console (wallet GH₵ 250 + promo GH₵ 2,250). Browser console showed no errors. Not run this pass: `admin-browser.mjs`, light mode, phone browsers |
+| Locked deposit block (2026-12-14) | The member package cards now show "You pay" and "You receive" only. The ratio line and the "withdrawable + promo" line are gone from the card, and the success panel says "On approval, you receive GH₵ X." `npm run protect` reports "protected deposit block unchanged"; a one-letter edit made it exit 1, and restoring the block made it pass again. `npx tsc --noEmit` exit 0, `npm run lint` exit 0, `npm run build` succeeds and runs the guard first. In Chrome at 1280 px the four cards read "You pay GH₵ 250.00 / You receive GH₵ 2,500.00" and so on. The submitted-deposit message was not seen in the browser. The temporary member from the check was removed (members back to 6) |
 
 ## 9. Known issues
 
@@ -1261,3 +1270,27 @@ Newest entries go at the bottom.
 - Screenshots from the deposit checks are still in the bucket (the project has no delete script for them).
 - `admin-browser.mjs` (all sections at 8 widths, both themes), light mode, a real phone and screen readers were not run this pass.
 - The owner's decision on whether the promo part should ever become withdrawable; it is deliberately not.
+
+### 2026-12-14: deposit card wording simplified; deposit details block locked for the owner
+
+**Request:** remove "10× credit" and "GH₵250.00 withdrawable + GH₵2,250.00 promo credit (not withdrawable)" from the member deposit page, show the amount the person receives instead, and then make the whole "Deposit details" part of that page impossible for any AI or coding agent to change.
+
+**Done:**
+- The package cards now read "You pay <amount>" and "You receive <amount>". The ratio line ("· 10× credit") and the withdrawable/promo line are gone. `formatRatio` is no longer imported there.
+- The success panel now says "On approval, you receive GH₵ X." and no longer splits the amount into withdrawable and promo.
+- Marked the owner-locked block in `src/components/app/pages/deposit-screen.tsx` with `PROTECTED-DEPOSIT-DETAILS-START` and `PROTECTED-DEPOSIT-DETAILS-END`. The block covers the "Deposit details" heading, "All information is checked before your wallet is updated.", the "How to pay" panel, "Select deposit package", the package cards and "Wallet credits are applied only after administrator verification."
+- Added `scripts/protect-deposit.mjs` and `scripts/protect-deposit.lock` (SHA-256 of the block). `npm run dev` and `npm run build` run the check through `predev` and `prebuild`, so a changed block stops the app. `npm run protect` runs it by hand. The script has no bypass flag. Only the owner records a new version, with `--write`.
+- Added a "Protected deposit area: never change it" section to `AGENTS.md` and a "Member screens" subsection to this file.
+
+**Files changed:** `src/components/app/pages/deposit-screen.tsx`, `package.json`, `scripts/protect-deposit.mjs` (new), `scripts/protect-deposit.lock` (new), `AGENTS.md`, `session.md`.
+
+**Checks run:**
+- `node scripts/protect-deposit.mjs` prints "protected deposit block unchanged". A deliberate edit ("You pay" to "You Pay") made it exit 1 with both hashes; restoring the block made it pass again.
+- `npx tsc --noEmit` exit 0, `npm run lint` exit 0, `npm run build` succeeds and prints "protected deposit block unchanged" from `prebuild`.
+- Chrome through Playwright at 1280 px on a fresh build: all four cards showed "You pay GH₵ 250.00 / You receive GH₵ 2,500.00" and no ratio or promo line. Screenshot kept as `.playwright-shots/deposit-cards.png`.
+
+**Left open:**
+- The success panel wording was changed in code but not seen in a browser, because that needs a submitted deposit.
+- The same "promo credit" wording still appears on the member Home screen, the Withdraw screen, the Activity list and the admin console. Those were not part of this request.
+- The temporary member used for the screenshot was removed (members back to 6); no deposit was submitted, so nothing is pending.
+- Everything here is uncommitted.
