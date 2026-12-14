@@ -217,11 +217,36 @@ try {
 
   /* ---------- 7. packages and settings ---------- */
 
-  const pkg = await login.json("/api/admin/packages", "POST", { cedis: 321, name: "E2E", sortOrder: 5 });
+  const pkg = await login.json("/api/admin/packages", "POST", {
+    payCedis: 321,
+    creditCedis: 963,
+    label: "E2E",
+    description: "E2E description",
+    orderIndex: 5,
+  });
   check("packages: a package is created", pkg.ok, JSON.stringify(pkg.body).slice(0, 120));
+  check(
+    "packages: pay and credit are stored independently",
+    pkg.body?.payAmount === 32100 && pkg.body?.creditAmount === 96300 && pkg.body?.description === "E2E description",
+    JSON.stringify(pkg.body).slice(0, 160),
+  );
   const pkgId = pkg.body?.id;
-  const renamed = await login.json("/api/admin/packages", "PATCH", { id: pkgId, name: "E2E renamed" });
-  check("packages: a package can be renamed", renamed.ok && renamed.body.name === "E2E renamed");
+  const meWithPackage = await member.json("/api/me");
+  check(
+    "packages: the member page receives the same row",
+    meWithPackage.ok &&
+      meWithPackage.body.packages?.some(
+        (p) => p.id === pkgId && p.payAmount === 32100 && p.creditAmount === 96300 && p.label === "E2E" && p.description === "E2E description",
+      ),
+  );
+  const renamed = await login.json("/api/admin/packages", "PATCH", { id: pkgId, label: "E2E renamed", creditCedis: 1284 });
+  check("packages: a package can be relabelled and re-priced", renamed.ok && renamed.body.label === "E2E renamed" && renamed.body.creditAmount === 128400);
+  const below = await login.json("/api/admin/packages", "PATCH", { id: pkgId, creditCedis: 100 });
+  check("packages: a credit below the payment is refused", below.status === 400, `status ${below.status}`);
+  const hiddenPackage = await login.json("/api/admin/packages", "PATCH", { id: pkgId, isShown: false });
+  check("packages: a package can be hidden", hiddenPackage.ok && hiddenPackage.body.isShown === false);
+  const meAfterHide = await member.json("/api/me");
+  check("packages: a hidden package leaves the member page", meAfterHide.ok && !meAfterHide.body.packages?.some((p) => p.id === pkgId));
   const removed = await login.json("/api/admin/packages", "DELETE", { id: pkgId });
   check("packages: a package can be removed", removed.ok);
 

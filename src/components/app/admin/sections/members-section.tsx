@@ -144,7 +144,12 @@ export function MembersSection({ initialMember, initialQuery = "", onOpenWallet 
                     <p className="text-xs text-text-muted">{m.phone} · {m.email}</p>
                   </Td>
                   <Td><span className="font-mono text-xs">{m.walletId}</span></Td>
-                  <Td className="text-right font-semibold tabular-nums">{formatMoney(m.balance)}</Td>
+                  <Td className="text-right font-semibold tabular-nums">
+                    {formatMoney(m.balance)}
+                    {m.promoBalance > 0 ? (
+                      <span className="block text-xs font-normal text-amber-500">{formatMoney(m.promoBalance)} promo</span>
+                    ) : null}
+                  </Td>
                   <Td className="text-right tabular-nums">{formatMoney(m.depositsTotal)}</Td>
                   <Td>
                     <div className="flex flex-wrap gap-1">
@@ -244,6 +249,9 @@ function MemberDetail({ id, onClose, onChanged, onOpenWallet }: { id: string; on
             <div className="rounded-xl border border-border bg-background p-3">
               <p className="text-[0.65rem] font-bold uppercase text-text-muted">Balance</p>
               <p className="font-display text-lg font-extrabold text-text">{formatMoney(member.balance)}</p>
+              {member.promoBalance > 0 ? (
+                <p className="text-xs text-amber-500">{formatMoney(member.promoBalance)} promo (not withdrawable)</p>
+              ) : null}
             </div>
             <div className="rounded-xl border border-border bg-background p-3">
               <p className="text-[0.65rem] font-bold uppercase text-text-muted">Deposits</p>
@@ -254,8 +262,9 @@ function MemberDetail({ id, onClose, onChanged, onOpenWallet }: { id: string; on
               <p className="font-display text-lg font-extrabold text-text">{formatMoney(member.withdrawalsTotal)}</p>
             </div>
             <div className="rounded-xl border border-border bg-background p-3">
-              <p className="text-[0.65rem] font-bold uppercase text-text-muted">Bonus credited</p>
-              <p className="font-display text-lg font-extrabold text-text">{formatMoney(data.totals.bonusCredited)}</p>
+              <p className="text-[0.65rem] font-bold uppercase text-text-muted">Promo credit</p>
+              <p className="font-display text-lg font-extrabold text-text">{formatMoney(member.promoBalance)}</p>
+              <p className="text-[0.65rem] text-text-muted">Not withdrawable</p>
             </div>
           </div>
 

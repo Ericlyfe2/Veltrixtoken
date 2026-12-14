@@ -6,13 +6,15 @@ import { btnGhost, btnHighlight, Eyebrow, Field, FormMessage, HeroCard, inputCla
 import { useUser } from "@/components/app/user-shell";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api/client";
-import { formatMoney } from "@/lib/wallet/format";
+import { formatMoney, formatRatio } from "@/lib/wallet/format";
 import { prepareScreenshot, type PreparedScreenshot } from "@/lib/wallet/image";
 import type { WalletRequest } from "@/lib/wallet/types";
 
 export function DepositScreen() {
   const { data, member, refresh } = useUser();
-  const packages = data.packages.filter((p) => p.active).sort((a, b) => a.amount - b.amount);
+  const packages = data.packages
+    .filter((p) => p.isShown)
+    .sort((a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0) || a.payAmount - b.payAmount);
   const instructions = data.settings.paymentInstructions;
   const methods = data.paymentMethods ?? [];
 
@@ -45,6 +47,10 @@ export function DepositScreen() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!packageId) {
+      setError("Choose a deposit package first.");
+      return;
+    }
     if (!shot) {
       setError("Attach a screenshot of your payment.");
       return;
@@ -79,6 +85,18 @@ export function DepositScreen() {
               <p className="font-bold text-text">Deposit of {formatMoney(done.amount)} submitted</p>
               <p className="mt-1 text-sm text-text-muted">
                 Reference <span className="font-mono font-semibold text-text">{done.ref}</span>. Status: pending.
+              </p>
+              <p className="mt-2 text-sm text-text-muted">
+                On approval, <span className="font-semibold text-text">{formatMoney(done.amount)}</span> goes to your
+                withdrawable balance
+                {done.promoCredit > 0 ? (
+                  <>
+                    {" "}and <span className="font-semibold text-text">{formatMoney(done.promoCredit)}</span> to promo
+                    credit, which cannot be withdrawn.
+                  </>
+                ) : (
+                  "."
+                )}
               </p>
             </div>
           </div>
@@ -158,8 +176,18 @@ export function DepositScreen() {
                   >
                     <input type="radio" name="package" value={p.id} checked={packageId === p.id} onChange={() => setPackageId(p.id)} className="sr-only" />
                     <span className="block text-[0.65rem] font-bold uppercase tracking-[0.2em] text-text-muted">You pay</span>
-                    <span className="mt-1 block font-display text-2xl font-extrabold text-text">{formatMoney(p.amount)}</span>
-                    <span className="mt-1 block text-sm font-semibold text-secondary">{formatMoney(p.amount)} wallet credit</span>
+                    <span className="mt-1 block font-display text-2xl font-extrabold text-text">{formatMoney(p.payAmount)}</span>
+                    <span className="mt-1 block text-sm font-semibold text-secondary">
+                      Receive {formatMoney(p.creditAmount)} · {formatRatio(p.creditAmount / p.payAmount)} credit
+                    </span>
+                    {p.label ? <span className="mt-1 block text-xs font-semibold text-text-muted">{p.label}</span> : null}
+                    {p.description ? <span className="mt-1 block text-xs text-text-muted">{p.description}</span> : null}
+                    {p.creditAmount > p.payAmount ? (
+                      <span className="mt-1 block text-xs text-text-muted">
+                        {formatMoney(p.payAmount)} withdrawable + {formatMoney(p.creditAmount - p.payAmount)} promo credit
+                        (not withdrawable).
+                      </span>
+                    ) : null}
                   </label>
                 ))}
               </div>

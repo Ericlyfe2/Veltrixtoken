@@ -1,5 +1,5 @@
 /** Browser helpers for the admin API. Every call returns a Result. */
-import type { Result, Settings, WalletRequest } from "@/lib/wallet/types";
+import type { DepositPackage, Result, Settings, WalletRequest } from "@/lib/wallet/types";
 import type {
   AdminMemberRow,
   AdminNotification,
@@ -150,10 +150,23 @@ export const adminApi = {
     call<WalletRequest>(`/api/admin/requests/${id}/decision`, json({ decision, note })),
   screenshotUrl: (id: string) => call<{ url: string }>(`/api/admin/requests/${id}/screenshot`),
 
-  addPackage: (cedis: number, name: string, sortOrder: number) =>
-    call<{ id: string }>("/api/admin/packages", json({ cedis, name, sortOrder })),
-  updatePackage: (input: { id: string; cedis?: number; name?: string; active?: boolean; sortOrder?: number }) =>
-    call<{ id: string }>("/api/admin/packages", json(input, "PATCH")),
+  createPackage: (input: {
+    payCedis: number;
+    creditCedis: number;
+    label?: string;
+    description?: string;
+    orderIndex?: number;
+    isShown?: boolean;
+  }) => call<DepositPackage>("/api/admin/packages", json(input)),
+  updatePackage: (input: {
+    id: string;
+    payCedis?: number;
+    creditCedis?: number;
+    label?: string;
+    description?: string;
+    isShown?: boolean;
+    orderIndex?: number;
+  }) => call<DepositPackage>("/api/admin/packages", json(input, "PATCH")),
   removePackage: (id: string) => call<{ ok: true }>("/api/admin/packages", json({ id }, "DELETE")),
 
   paymentMethods: () => call<{ rows: PaymentMethod[] }>("/api/admin/payment-methods"),

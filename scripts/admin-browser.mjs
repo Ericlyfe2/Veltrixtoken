@@ -82,7 +82,7 @@ try {
   }
   await db.query("update members set role = 'admin' where id = $1", [ids.admin]);
 
-  const pkg = (await db.query("select id from packages where active order by amount limit 1")).rows[0];
+  const pkg = (await db.query("select id from packages where is_shown order by pay_amount limit 1")).rows[0];
   const form = new FormData();
   form.set("packageId", pkg.id);
   form.set("tokenNumber", `UI${stamp}ABC`);

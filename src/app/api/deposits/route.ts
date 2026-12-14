@@ -36,8 +36,19 @@ export async function POST(request: Request) {
     const phone = normalizePhone(str(form.get("phone")));
     const file = form.get("screenshot");
 
-    const pkg = await queryOne<PackageRow>("select id, amount, active from packages where id = $1 and active = true", [packageId]);
+    // A missing or malformed id is a bad choice, not a server fault.
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(packageId)) {
+      throw new ApiError("Choose one of the deposit packages.");
+    }
+    const pkg = await queryOne<PackageRow>(
+      "select id, pay_amount, credit_amount, label, description, order_index, is_shown from packages where id = $1 and is_shown = true",
+      [packageId],
+    );
     if (!pkg) throw new ApiError("Choose one of the deposit packages.");
+    if (pkg.credit_amount < pkg.pay_amount) throw new ApiError("That package is not configured correctly.", 500);
+    const payAmount = pkg.pay_amount;
+    const creditAmount = pkg.credit_amount;
+    const promoCredit = creditAmount - payAmount;
     if (!token) throw new ApiError("The token number must be exactly 12 letters or digits.");
     const pinError = validatePin(pin);
     if (pinError) throw new ApiError(pinError);
@@ -54,11 +65,12 @@ export async function POST(request: Request) {
     let row: RequestRow | null = null;
     try {
       row = await queryOne<RequestRow>(
-        // Wallet credit is the money paid, 1 to 1. The database refuses anything else.
-        `insert into requests (ref, member_id, type, status, amount, credit, phone, token_number)
-         values ($1, $2, 'deposit', 'pending', $3, $3, $4, $5)
+        // The package values are snapshotted here. A later package edit never
+        // changes a request that is already pending.
+        `insert into requests (ref, member_id, type, status, amount, credit, bonus, promo_credit, multiplier, phone, token_number)
+         values ($1, $2, 'deposit', 'pending', $3, $4, $5, $5, 1, $6, $7)
          returning *`,
-        [requestRef("DEP"), member.id, pkg.amount, phone, token],
+        [requestRef("DEP"), member.id, payAmount, creditAmount, promoCredit, phone, token],
       );
     } catch (error) {
       if ((error as { code?: string }).code === "23505") {
@@ -84,7 +96,7 @@ export async function POST(request: Request) {
     await query("insert into audit_log (actor_id, action, target_id, detail) values ($1, 'create_deposit', $2, $3)", [
       member.id,
       row.id,
-      JSON.stringify({ amount: row.amount, credit: row.credit }),
+      JSON.stringify({ amount: row.amount, credit: row.credit, promo_credit: row.promo_credit }),
     ]);
 
     return Response.json(toRequest(row));

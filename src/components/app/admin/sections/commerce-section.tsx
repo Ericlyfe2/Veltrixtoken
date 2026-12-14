@@ -4,7 +4,8 @@ import { AlertTriangle, Pencil, Plus, Trash2 } from "lucide-react";
 import { adminApi } from "@/lib/admin/api";
 import type { PaymentMethod } from "@/lib/admin/types";
 import type { DepositPackage, Settings } from "@/lib/wallet/types";
-import { formatMoney } from "@/lib/wallet/format";
+import { formatDateTime, formatMoney, formatRatio } from "@/lib/wallet/format";
+import { parseCedis } from "@/lib/wallet/validate";
 import { cn } from "@/lib/utils";
 import { Badge, Card, Confirm, Empty, ErrorBox, Label, Loading, Modal, PageHeader, button, buttonDanger, buttonQuiet, input, useToast } from "../kit";
 
@@ -32,13 +33,23 @@ export function CommerceSection({ view }: { view: "packages" | "payments" }) {
 
 /* ---------- packages ---------- */
 
+type PackageDraft = {
+  id?: string;
+  pay: string;
+  credit: string;
+  label: string;
+  description: string;
+  order: string;
+  isShown: boolean;
+};
+
 function Packages() {
   const toast = useToast();
   const [rows, setRows] = useState<DepositPackage[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [cedis, setCedis] = useState("");
-  const [name, setName] = useState("");
-  const [editing, setEditing] = useState<DepositPackage | null>(null);
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<"all" | "active" | "hidden">("all");
+  const [draft, setDraft] = useState<PackageDraft | null>(null);
   const [deleting, setDeleting] = useState<DepositPackage | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -54,131 +65,298 @@ function Packages() {
     void Promise.resolve().then(load);
   }, [load]);
 
-  async function add(e: React.FormEvent) {
+  const pay = draft ? parseCedis(draft.pay) : null;
+  const credit = draft ? parseCedis(draft.credit) : null;
+  const draftValid = pay !== null && credit !== null && credit >= pay;
+  const ratio = pay && credit ? credit / pay : 1;
+
+  const search = q.trim().toLowerCase();
+  const visible = (rows ?? []).filter((p) => {
+    const matches =
+      !search ||
+      [p.label, p.description, String(p.payAmount / 100), String(p.creditAmount / 100)].some((value) =>
+        (value ?? "").toLowerCase().includes(search),
+      );
+    const status = filter === "all" || (filter === "active" ? p.isShown : !p.isShown);
+    return matches && status;
+  });
+  const activeCount = (rows ?? []).filter((p) => p.isShown).length;
+  const hiddenCount = (rows ?? []).length - activeCount;
+
+  function openCreate() {
+    setDraft({ pay: "", credit: "", label: "", description: "", order: "0", isShown: true });
+  }
+
+  function openEdit(p: DepositPackage) {
+    setDraft({
+      id: p.id,
+      pay: (p.payAmount / 100).toFixed(2),
+      credit: (p.creditAmount / 100).toFixed(2),
+      label: p.label ?? "",
+      description: p.description ?? "",
+      order: String(p.orderIndex ?? 0),
+      isShown: p.isShown,
+    });
+  }
+
+  async function save(e: React.FormEvent) {
     e.preventDefault();
-    const amount = Number(cedis);
-    if (!Number.isInteger(amount) || amount < 1) {
-      toast.push("error", "Enter a whole number of cedis.");
-      return;
-    }
+    if (!draft) return;
+    if (pay === null) return toast.push("error", "Enter the payment amount in cedis, like 250 or 250.50.");
+    if (credit === null) return toast.push("error", "Enter the credit amount in cedis, like 2500 or 2500.50.");
+    if (credit < pay) return toast.push("error", "The credit must be at least the payment amount.");
     setBusy(true);
-    const result = await adminApi.addPackage(amount, name, amount);
+    const body = {
+      payCedis: pay / 100,
+      creditCedis: credit / 100,
+      label: draft.label.trim(),
+      description: draft.description.trim(),
+      orderIndex: Number(draft.order) || 0,
+      isShown: draft.isShown,
+    };
+    const result = draft.id
+      ? await adminApi.updatePackage({ id: draft.id, ...body })
+      : await adminApi.createPackage(body);
     setBusy(false);
     if (!result.ok) return toast.push("error", result.error);
-    setCedis("");
-    setName("");
-    toast.push("success", "Package added.");
+    const editing = Boolean(draft.id);
+    setDraft(null);
+    toast.push("success", editing ? "Package saved." : "Package added.");
     await load();
   }
 
-  async function saveEdit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!editing) return;
-    setBusy(true);
-    const result = await adminApi.updatePackage({
-      id: editing.id,
-      cedis: Math.round(editing.amount / 100),
-      name: editing.name ?? "",
-      sortOrder: editing.sortOrder ?? 0,
-    });
-    setBusy(false);
-    if (!result.ok) return toast.push("error", result.error);
-    setEditing(null);
-    toast.push("success", "Package saved.");
-    await load();
+  async function toggle(p: DepositPackage) {
+    const result = await adminApi.updatePackage({ id: p.id, isShown: !p.isShown });
+    if (!result.ok) toast.push("error", result.error);
+    else await load();
   }
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Deposit packages" description="Amounts a member can pick. The deposit page shows active packages only." />
+      <PageHeader
+        title="Deposit packages"
+        description="Set what members pay and what the deposit is worth. The amount above the payment is promo credit: it is tracked but not withdrawable."
+        actions={
+          <button type="button" onClick={openCreate} className={button}>
+            <Plus size={14} aria-hidden="true" /> New package
+          </button>
+        }
+      />
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="rounded-2xl border border-border bg-background p-4">
+          <p className="text-xs font-bold uppercase tracking-widest text-text-muted">Active packages</p>
+          <p className="mt-1 font-display text-2xl font-extrabold text-text">{activeCount}</p>
+          <p className="text-xs text-text-muted">Visible on the member deposit page.</p>
+        </div>
+        <div className="rounded-2xl border border-border bg-background p-4">
+          <p className="text-xs font-bold uppercase tracking-widest text-text-muted">Hidden packages</p>
+          <p className="mt-1 font-display text-2xl font-extrabold text-text">{hiddenCount}</p>
+          <p className="text-xs text-text-muted">Kept for later; members cannot pick them.</p>
+        </div>
+      </div>
+
       {error ? <ErrorBox message={error} onRetry={() => void load()} /> : null}
+
       <Card>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search by name, description or amount"
+            aria-label="Search packages"
+            className={input}
+          />
+          <select
+            value={filter}
+            onChange={(e) => setFilter(e.target.value as "all" | "active" | "hidden")}
+            aria-label="Filter packages"
+            className={cn(input, "sm:w-44")}
+          >
+            <option value="all">All packages</option>
+            <option value="active">Active only</option>
+            <option value="hidden">Hidden only</option>
+          </select>
+        </div>
+      </Card>
+
+      <Card title="Packages" subtitle="Every value is saved to the database and used by the member deposit page.">
         {!rows ? (
           <Loading />
-        ) : rows.length === 0 ? (
-          <Empty>No packages yet. Add the first one below.</Empty>
+        ) : visible.length === 0 ? (
+          <Empty>
+            {rows.length === 0
+              ? "No packages yet. Create the first one."
+              : "No package matches this search or filter."}
+          </Empty>
         ) : (
           <ul className="space-y-2">
-            {rows.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-background p-3">
-                <div>
-                  <p className="font-display text-base font-extrabold text-text">
-                    {formatMoney(p.amount)} {p.name ? <span className="text-xs font-semibold text-text-muted">· {p.name}</span> : null}
+            {visible.map((p) => {
+              const promo = p.creditAmount - p.payAmount;
+              return (
+                <li key={p.id} className="rounded-xl border border-border bg-background p-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-display text-base font-extrabold text-text">
+                        {p.label || `${formatMoney(p.payAmount)} deposit`}{" "}
+                        <Badge tone={p.isShown ? "good" : undefined}>{p.isShown ? "active" : "hidden"}</Badge>
+                      </p>
+                      {p.description ? <p className="mt-0.5 text-xs text-text-muted">{p.description}</p> : null}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button type="button" onClick={() => void toggle(p)} className={cn(buttonQuiet, "px-2.5 py-1.5 text-xs")}>
+                        {p.isShown ? "Hide" : "Show"}
+                      </button>
+                      <button type="button" onClick={() => openEdit(p)} aria-label="Edit package" className={cn(buttonQuiet, "px-2.5 py-1.5")}>
+                        <Pencil size={14} aria-hidden="true" />
+                      </button>
+                      <button type="button" onClick={() => setDeleting(p)} aria-label="Delete package" className={cn(buttonDanger, "px-2.5 py-1.5")}>
+                        <Trash2 size={14} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <dl className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+                    <div>
+                      <dt className="text-[0.65rem] font-bold uppercase tracking-wide text-text-muted">Pay</dt>
+                      <dd className="font-semibold tabular-nums text-text">{formatMoney(p.payAmount)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[0.65rem] font-bold uppercase tracking-wide text-text-muted">Receive</dt>
+                      <dd className="font-semibold tabular-nums text-text">{formatMoney(p.creditAmount)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[0.65rem] font-bold uppercase tracking-wide text-text-muted">Ratio</dt>
+                      <dd className="font-semibold tabular-nums text-secondary">{formatRatio(p.creditAmount / p.payAmount)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[0.65rem] font-bold uppercase tracking-wide text-text-muted">Order</dt>
+                      <dd className="font-semibold tabular-nums text-text">{p.orderIndex ?? 0}</dd>
+                    </div>
+                  </dl>
+
+                  <p className="mt-2 text-xs text-text-muted">
+                    {promo > 0
+                      ? `${formatMoney(p.payAmount)} can be withdrawn; ${formatMoney(promo)} is promo credit and cannot be withdrawn.`
+                      : "1:1: the full amount is withdrawable."}
+                    {p.updatedAt ? ` · Updated ${formatDateTime(p.updatedAt)}` : ""}
                   </p>
-                  <p className="text-xs text-text-muted">
-                    Credits {formatMoney(p.amount)} · order {p.sortOrder ?? 0} · {p.active ? "shown" : "hidden"}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    className={cn(buttonQuiet, "px-2.5 py-1.5 text-xs")}
-                    onClick={async () => {
-                      const result = await adminApi.updatePackage({ id: p.id, active: !p.active });
-                      if (!result.ok) toast.push("error", result.error);
-                      else await load();
-                    }}
-                  >
-                    {p.active ? "Hide" : "Show"}
-                  </button>
-                  <button type="button" onClick={() => setEditing(p)} aria-label="Edit package" className={cn(buttonQuiet, "px-2.5 py-1.5")}>
-                    <Pencil size={14} aria-hidden="true" />
-                  </button>
-                  <button type="button" onClick={() => setDeleting(p)} aria-label="Delete package" className={cn(buttonDanger, "px-2.5 py-1.5")}>
-                    <Trash2 size={14} aria-hidden="true" />
-                  </button>
-                </div>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         )}
       </Card>
 
-      <Card title="Add a package">
-        <form onSubmit={add} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-          <div>
-            <Label htmlFor="pkg-cedis">Amount in whole cedis</Label>
-            <input id="pkg-cedis" inputMode="numeric" value={cedis} onChange={(e) => setCedis(e.target.value.replace(/\D/g, ""))} placeholder="300" className={input} />
-          </div>
-          <div>
-            <Label htmlFor="pkg-name">Label (optional)</Label>
-            <input id="pkg-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="Starter" className={input} />
-          </div>
-          <button type="submit" disabled={busy} className={button}>
-            <Plus size={14} aria-hidden="true" /> Add
-          </button>
-        </form>
-      </Card>
+      {draft ? (
+        <Modal title={draft.id ? "Edit package" : "New package"} onClose={() => setDraft(null)}>
+          <form onSubmit={save} className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="pkg-pay">Amount the member pays (GH₵)</Label>
+                <input
+                  id="pkg-pay"
+                  inputMode="decimal"
+                  value={draft.pay}
+                  onChange={(e) => setDraft({ ...draft, pay: e.target.value })}
+                  placeholder="250.00"
+                  className={input}
+                />
+              </div>
+              <div>
+                <Label htmlFor="pkg-credit">Amount the member receives (GH₵)</Label>
+                <input
+                  id="pkg-credit"
+                  inputMode="decimal"
+                  value={draft.credit}
+                  onChange={(e) => setDraft({ ...draft, credit: e.target.value })}
+                  placeholder="2500.00"
+                  className={input}
+                />
+              </div>
+            </div>
 
-      {editing ? (
-        <Modal title="Edit package" onClose={() => setEditing(null)}>
-          <form onSubmit={saveEdit} className="space-y-3">
             <div>
-              <Label htmlFor="edit-amount">Amount in whole cedis</Label>
+              <Label htmlFor="pkg-label">Package name (optional)</Label>
               <input
-                id="edit-amount"
-                inputMode="numeric"
-                value={String(Math.round(editing.amount / 100))}
-                onChange={(e) => setEditing({ ...editing, amount: Number(e.target.value.replace(/\D/g, "")) * 100 })}
+                id="pkg-label"
+                value={draft.label}
+                onChange={(e) => setDraft({ ...draft, label: e.target.value })}
+                maxLength={40}
+                placeholder="Starter"
                 className={input}
               />
             </div>
+
             <div>
-              <Label htmlFor="edit-name">Label</Label>
-              <input id="edit-name" value={editing.name ?? ""} onChange={(e) => setEditing({ ...editing, name: e.target.value })} maxLength={40} className={input} />
-            </div>
-            <div>
-              <Label htmlFor="edit-order">Display order (smaller shows first)</Label>
-              <input
-                id="edit-order"
-                inputMode="numeric"
-                value={String(editing.sortOrder ?? 0)}
-                onChange={(e) => setEditing({ ...editing, sortOrder: Number(e.target.value.replace(/\D/g, "")) })}
+              <Label htmlFor="pkg-description">Description (optional)</Label>
+              <textarea
+                id="pkg-description"
+                value={draft.description}
+                onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+                maxLength={500}
+                rows={2}
+                placeholder="What this package is for"
                 className={input}
               />
             </div>
-            <button type="submit" disabled={busy} className={button}>Save package</button>
-            <p className="text-xs text-text-muted">A past deposit keeps the amount it was submitted with.</p>
+
+            <div className="grid gap-3 sm:grid-cols-2 sm:items-end">
+              <div>
+                <Label htmlFor="pkg-order">Display order (smaller shows first)</Label>
+                <input
+                  id="pkg-order"
+                  inputMode="numeric"
+                  value={draft.order}
+                  onChange={(e) => setDraft({ ...draft, order: e.target.value.replace(/\D/g, "") })}
+                  className={input}
+                />
+              </div>
+              <label className="flex items-center gap-2 pb-2 text-sm text-text">
+                <input
+                  type="checkbox"
+                  checked={draft.isShown}
+                  onChange={(e) => setDraft({ ...draft, isShown: e.target.checked })}
+                />
+                Show this package to members
+              </label>
+            </div>
+
+            <div className="rounded-xl border border-dashed border-primary/40 bg-background p-3 text-sm">
+              <p className="text-[0.65rem] font-bold uppercase tracking-widest text-primary">Live preview</p>
+              {draftValid ? (
+                <>
+                  <p className="mt-1 text-text">
+                    Payment: <span className="font-semibold">{formatMoney(pay!)}</span>
+                  </p>
+                  <p className="text-text">
+                    Actual wallet credit: <span className="font-semibold">{formatMoney(credit!)}</span>
+                  </p>
+                  <p className="text-text">
+                    Credit multiplier: <span className="font-semibold text-secondary">{formatRatio(ratio)}</span>
+                  </p>
+                  <p className="mt-1 text-xs text-text-muted">
+                    {formatMoney(pay!)} can be withdrawn; {formatMoney(credit! - pay!)} is promo credit and cannot be withdrawn.
+                  </p>
+                </>
+              ) : (
+                <p className="mt-1 text-xs text-text-muted">
+                  Enter both amounts. The credit must be at least the payment amount.
+                </p>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button type="submit" disabled={busy} className={button}>
+                {busy ? "Saving…" : draft.id ? "Save package" : "Add package"}
+              </button>
+              <button type="button" onClick={() => setDraft(null)} className={buttonQuiet}>
+                Cancel
+              </button>
+            </div>
+            <p className="text-xs text-text-muted">
+              A pending deposit keeps the amounts it was submitted with. Editing a package only changes new deposits.
+            </p>
           </form>
         </Modal>
       ) : null}
@@ -187,7 +365,7 @@ function Packages() {
         open={Boolean(deleting)}
         danger
         title="Delete this package?"
-        body={`Members will no longer see the ${deleting ? formatMoney(deleting.amount) : ""} package. Past requests are not touched.`}
+        body={`Members will no longer see the ${deleting ? formatMoney(deleting.payAmount) : ""} package. Past requests keep their own amounts and are not touched.`}
         confirmLabel="Delete package"
         onCancel={() => setDeleting(null)}
         onConfirm={async () => {

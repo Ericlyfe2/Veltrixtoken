@@ -11,6 +11,14 @@ export function formatCedis(pesewas: number): string {
   return `GH₵ ${wholeFormat.format(pesewas / 100)}`;
 }
 
+/** 10 -> "10×", 2.5 -> "2.5×" */
+export function formatRatio(ratio: number): string {
+  if (!Number.isFinite(ratio) || ratio <= 0) return "1×";
+  const rounded = Math.round(ratio * 100) / 100;
+  const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
+  return `${text}×`;
+}
+
 export function formatDateTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";

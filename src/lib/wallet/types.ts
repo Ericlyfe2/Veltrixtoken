@@ -13,8 +13,10 @@ export interface Member {
   phone: string;
   /** Format VTX-WAL-123456 */
   walletId: string;
-  /** Available balance in pesewas. */
+  /** Available, withdrawable balance in pesewas. */
   balance: number;
+  /** Promotional credit in pesewas. It tracks deposits but cannot be withdrawn. */
+  promoBalance: number;
   role: Role;
   createdAt: string;
   /** Updates decided after this time show as unread in the bell menu. */
@@ -37,11 +39,13 @@ export interface WalletRequest {
   status: RequestStatus;
   /** Money the member paid (deposit) or withdrew (withdrawal), in pesewas. */
   amount: number;
-  /** Wallet credit a deposit adds once approved: `amount` + `bonus`, in pesewas. */
+  /** Total deposit value once approved: `amount` + `bonus`, in pesewas. */
   credit: number;
-  /** Promotional part of `credit`, funded by Veltrixtoken, in pesewas. */
+  /** Promotional part of `credit`, held in the non-withdrawable promo balance, in pesewas. */
   bonus: number;
-  /** The promotion rate saved on this request when it was created. 1 means no bonus. */
+  /** Same amount as `bonus`, named for the split shown to members and admins. */
+  promoCredit: number;
+  /** Credit divided by the amount paid, snapshotted when the request was created. */
   multiplier: number;
   /** Phone used for payment (deposit) or payout (withdrawal). */
   phone: string;
@@ -57,12 +61,21 @@ export interface WalletRequest {
 export interface DepositPackage {
   id: string;
   /** Amount to pay, in pesewas. */
-  amount: number;
-  active: boolean;
+  payAmount: number;
+  /** Total deposit value on approval, in pesewas. Never below `payAmount`. */
+  creditAmount: number;
   /** Optional label set by the administrator, e.g. "Starter". */
-  name?: string;
+  label?: string;
+  /** Optional short description shown with the package. */
+  description?: string;
   /** Smaller numbers show first. */
-  sortOrder?: number;
+  orderIndex?: number;
+  /** True when the package appears on the member deposit page. */
+  isShown: boolean;
+  /** When the package was created (ISO string). */
+  createdAt?: string;
+  /** When the package was last saved (ISO string). */
+  updatedAt?: string;
 }
 
 export interface Ticket {

@@ -1,7 +1,7 @@
 /**
  * End-to-end check of the wired services: Neon Auth sign-up, Postgres rows, Object Storage
- * screenshots, 1-to-1 deposit credit (wallet credit = amount paid) and the
- * duplicate-credit guards. Run it against a running app:
+ * screenshots, independent package pay/credit split (withdrawable amount plus
+ * non-withdrawable promo credit) and the duplicate-credit guards. Run it against a running app:
  *   npm start            (in another terminal)
  *   node scripts/e2e.mjs
  */
@@ -111,13 +111,19 @@ async function loadMember() {
   return (await member.json("/api/me")).json();
 }
 
-async function ensurePackage(cedis) {
-  const me = await loadMember();
-  const found = me.packages.find((p) => p.amount === cedis * 100 && p.active);
-  if (found) return found;
-  const res = await admin.json("/api/admin/packages", "POST", { cedis });
+/** Finds or creates a package with an exact pay/credit split, in cedis. */
+async function ensurePackage(payCedis, creditCedis = payCedis) {
+  const pay = Math.round(payCedis * 100);
+  const credit = Math.round(creditCedis * 100);
+  const overview = await (await admin.json("/api/admin/overview")).json();
+  const found = (overview?.packages ?? []).find((p) => p.payAmount === pay && p.creditAmount === credit);
+  if (found) {
+    if (!found.isShown) await admin.json("/api/admin/packages", "PATCH", { id: found.id, isShown: true });
+    return { ...found, isShown: true };
+  }
+  const res = await admin.json("/api/admin/packages", "POST", { payCedis, creditCedis });
   const body = await res.json();
-  if (!res.ok) throw new Error(`could not add the ${cedis} cedi package: ${body?.error ?? res.status}`);
+  if (!res.ok) throw new Error(`could not add the ${payCedis}/${creditCedis} package: ${body?.error ?? res.status}`);
   createdPackageIds.push(body.id);
   return body;
 }
@@ -159,55 +165,75 @@ check("admin: overview counts bonus paid and promised", typeof overview.promotio
 const askForRate = await admin.json("/api/admin/settings", "PUT", { depositMultiplier: 10, promotionEnabled: true });
 check("credit: a rate sent by an admin is ignored", askForRate.ok && (await askForRate.json()).depositMultiplier === undefined, `status ${askForRate.status}`);
 
-/* ---------- 5. calculation: every listed amount is credited exactly as paid ---------- */
-const cases = [10, 20, 50, 100, 200, 500, 1000];
+/* ---------- 5. calculation: pay and credit are independent ---------- */
+const cases = [
+  { pay: 250, credit: 2500 },
+  { pay: 500, credit: 5000 },
+  { pay: 700, credit: 7000 },
+  { pay: 1000, credit: 10000 },
+  { pay: 100, credit: 100 },
+];
 let expectedBalance = 0;
+let expectedPromo = 0;
 const sample = {};
 
-for (const cedis of cases) {
-  const pkg = await ensurePackage(cedis);
+for (const { pay, credit } of cases) {
+  const pkg = await ensurePackage(pay, credit);
   const usedToken = nextToken();
   const { res, body } = await submitDeposit(pkg.id, usedToken);
-  check(`credit: ${cedis} cedi deposit is saved`, res.ok, `${res.status} ${body?.error ?? ""}`);
-  const paid = cedis * 100;
+  check(`credit: ${pay} cedi deposit is saved`, res.ok, `${res.status} ${body?.error ?? ""}`);
+  const paid = pay * 100;
+  const total = credit * 100;
+  const promo = total - paid;
   check(
-    `credit: ${cedis} cedi deposit is credited ${paid} with no bonus`,
-    body?.amount === paid && body?.bonus === 0 && body?.credit === paid && body?.multiplier === 1,
-    `${body?.amount} + ${body?.bonus} = ${body?.credit}`,
+    `credit: ${pay} cedi package snapshots ${total} credit (${credit / pay}x)`,
+    body?.amount === paid && body?.credit === total && body?.bonus === promo && body?.promoCredit === promo && body?.multiplier === credit / pay,
+    `amount ${body?.amount} + promo ${body?.bonus} = credit ${body?.credit}`,
   );
-  if (cedis === 100) {
+  if (pay === 250) {
     sample.deposit = body;
     sample.token = usedToken;
   }
   if (!body?.id) continue;
 
   const { res: approveRes } = await decide(body.id, "approved");
-  check(`credit: ${cedis} cedi deposit is approved`, approveRes.ok, `status ${approveRes.status}`);
+  check(`credit: ${pay} cedi deposit is approved`, approveRes.ok, `status ${approveRes.status}`);
   expectedBalance += paid;
+  expectedPromo += promo;
   me = await loadMember();
-  check(`wallet: balance is ${expectedBalance} after ${cedis} cedis`, me.member.balance === expectedBalance, `balance ${me.member.balance}`);
+  check(`wallet: balance is ${expectedBalance} after ${pay} cedis`, me.member.balance === expectedBalance, `balance ${me.member.balance}`);
+  check(`wallet: promo credit is ${expectedPromo} after ${pay} cedis`, me.member.promoBalance === expectedPromo, `promo ${me.member.promoBalance}`);
 
   const twice = await decide(body.id, "approved");
-  check(`wallet: approving ${cedis} cedis twice credits nothing`, twice.res.status === 400, `status ${twice.res.status}`);
+  check(`wallet: approving ${pay} cedis twice credits nothing`, twice.res.status === 400, `status ${twice.res.status}`);
   me = await loadMember();
-  check(`wallet: balance stays ${expectedBalance} after the second approval`, me.member.balance === expectedBalance);
+  check(`wallet: both balances stay after the second approval`, me.member.balance === expectedBalance && me.member.promoBalance === expectedPromo);
 }
 
-/* ---------- 6. the database itself refuses a bonus ---------- */
-const stored = await client.query("select amount, bonus, credit, multiplier, status from requests where id = $1", [sample.deposit?.id]);
+/* ---------- 6. the database itself refuses a dishonest split ---------- */
+const stored = await client.query("select amount, bonus, credit, promo_credit, multiplier, status from requests where id = $1", [sample.deposit?.id]);
 const storedRow = stored.rows[0];
 check(
-  "db: the stored credit is the amount paid",
-  storedRow?.amount === 10000 && storedRow?.bonus === 0 && storedRow?.credit === 10000 && storedRow?.status === "approved",
+  "db: the stored split matches the package snapshot",
+  storedRow?.amount === 25000 && storedRow?.credit === 250000 && storedRow?.bonus === 225000 && storedRow?.promo_credit === 225000 && storedRow?.status === "approved",
   JSON.stringify(storedRow),
 );
-let blocked = false;
+let splitBlocked = false;
 try {
-  await client.query("update requests set credit = amount * 10, bonus = amount * 9, multiplier = 10 where id = $1", [sample.deposit.id]);
+  await client.query("update requests set promo_credit = promo_credit + 1 where id = $1", [sample.deposit.id]);
 } catch (error) {
-  blocked = /no_deposit_bonus/.test(error.message);
+  splitBlocked = /deposit_credit_split/.test(error.message);
 }
-check("db: the database refuses a deposit bonus", blocked);
+check("db: the database refuses a mismatched promo amount", splitBlocked);
+let underBlocked = false;
+try {
+  await client.query("update requests set credit = amount - 1, bonus = 0, promo_credit = 0 where id = $1", [sample.deposit.id]);
+} catch (error) {
+  underBlocked = /deposit_credit_split/.test(error.message);
+}
+check("db: the database refuses credit below the payment", underBlocked);
+const belowPay = await admin.json("/api/admin/packages", "POST", { payCedis: 10, creditCedis: 5 });
+check("admin: a package cannot credit less than it costs", belowPay.status === 400, `status ${belowPay.status}`);
 
 /* ---------- 7. duplicate token, wrong secret code ---------- */
 const reusePackage = await ensurePackage(10);
@@ -226,27 +252,28 @@ const wrongPin = await submitDeposit((await ensurePackage(10)).id, nextToken(), 
 check("auth: wrong secret code is refused", wrongPin.res.status === 400 && /secret code/.test(wrongPin.body?.error ?? ""), wrongPin.body?.error);
 
 /* ---------- 8. two approvals at the same time credit once ---------- */
-const racePackage = await ensurePackage(500);
+const racePackage = await ensurePackage(500, 5000);
 const race = await submitDeposit(racePackage.id);
 check("race: deposit saved", race.res.ok, `status ${race.res.status}`);
-const beforeRace = (await loadMember()).member.balance;
+const beforeRace = (await loadMember()).member;
 const [first, second] = await Promise.all([decide(race.body.id, "approved"), decide(race.body.id, "approved")]);
 const okCount = [first, second].filter((r) => r.res.ok).length;
 check("race: exactly one approval wins", okCount === 1, `${okCount} succeeded`);
-expectedBalance = beforeRace + race.body.credit;
+expectedBalance = beforeRace.balance + race.body.amount;
+expectedPromo = beforeRace.promoBalance + race.body.promoCredit;
 me = await loadMember();
-check("race: the credit was added once", me.member.balance === expectedBalance, `balance ${me.member.balance}`);
+check("race: the split was added once", me.member.balance === expectedBalance && me.member.promoBalance === expectedPromo, `balance ${me.member.balance}, promo ${me.member.promoBalance}`);
 
 /* ---------- 9. pending and rejected deposits credit nothing ---------- */
 const pendingDeposit = await submitDeposit((await ensurePackage(20)).id);
 check("deposit: pending deposit saved", pendingDeposit.res.ok);
 me = await loadMember();
-check("wallet: a pending deposit credits nothing", me.member.balance === expectedBalance, `balance ${me.member.balance}`);
+check("wallet: a pending deposit credits nothing", me.member.balance === expectedBalance && me.member.promoBalance === expectedPromo, `balance ${me.member.balance}, promo ${me.member.promoBalance}`);
 
 const rejected = await decide(pendingDeposit.body.id, "rejected", "e2e rejection");
 check("db: reject works", rejected.res.ok, `status ${rejected.res.status}`);
 me = await loadMember();
-check("wallet: a rejected deposit credits nothing", me.member.balance === expectedBalance, `balance ${me.member.balance}`);
+check("wallet: a rejected deposit credits nothing", me.member.balance === expectedBalance && me.member.promoBalance === expectedPromo);
 
 /* ---------- 11. screenshot through a signed URL ---------- */
 const shotRes = await admin.json(`/api/admin/requests/${sample.deposit.id}/screenshot`);
@@ -260,12 +287,23 @@ if (shot.url) {
 const memberShot = await member.json(`/api/admin/requests/${sample.deposit.id}/screenshot`);
 check("admin: a member cannot read the screenshot URL", memberShot.status === 404, `status ${memberShot.status}`);
 
-/* ---------- 12. withdrawal hold, over-balance refusal and refund ---------- */
+/* ---------- 12. withdrawal hold, promo protection, refund ---------- */
 const withdrawal = await member.json("/api/withdrawals", "POST", { amount: 10000, phone: memberPhone, network: "MTN Mobile Money", pin });
 const wdr = await withdrawal.json();
 check("db: withdrawal request created", withdrawal.ok, `status ${withdrawal.status} ${wdr?.error ?? ""}`);
 me = await loadMember();
 check("db: withdrawal amount is held", me.member.balance === expectedBalance - 10000, `balance ${me.member.balance}`);
+check("db: withdrawal leaves promo credit untouched", me.member.promoBalance === expectedPromo, `promo ${me.member.promoBalance}`);
+
+// Promo credit is never withdrawable, so the whole visible total is refused.
+check("wallet: the test has promo credit to protect", expectedPromo > 0, `promo ${expectedPromo}`);
+const promoWithdrawal = await member.json("/api/withdrawals", "POST", {
+  amount: me.member.balance + me.member.promoBalance,
+  phone: memberPhone,
+  network: "MTN Mobile Money",
+  pin,
+});
+check("db: promo credit cannot be withdrawn", promoWithdrawal.status === 400, `status ${promoWithdrawal.status}`);
 
 const tooMuch = await member.json("/api/withdrawals", "POST", { amount: 99999999, phone: memberPhone, network: "MTN Mobile Money", pin });
 check("db: over-balance withdrawal is refused", tooMuch.status === 400, `status ${tooMuch.status}`);
@@ -273,7 +311,7 @@ check("db: over-balance withdrawal is refused", tooMuch.status === 400, `status 
 const refunded = await decide(wdr.id, "rejected", "e2e refund");
 check("db: reject works", refunded.res.ok, `status ${refunded.res.status}`);
 me = await loadMember();
-check("db: rejected withdrawal is refunded", me.member.balance === expectedBalance, `balance ${me.member.balance}`);
+check("db: rejected withdrawal is refunded", me.member.balance === expectedBalance && me.member.promoBalance === expectedPromo);
 
 /* ---------- 13. tickets, settings, packages ---------- */
 const ticketRes = await member.json("/api/tickets", "POST", { subject: "e2e subject", message: "This ticket comes from the end-to-end check." });
@@ -281,8 +319,8 @@ check("db: ticket saved", ticketRes.ok, `status ${ticketRes.status}`);
 const afterTicket = await (await admin.json("/api/admin/overview")).json();
 check("admin: ticket is in the admin list", Boolean(afterTicket.tickets?.find((t) => t.subject === "e2e subject")));
 check(
-  "admin: the queue shows the credit",
-  afterTicket.requests?.some((r) => r.id === sample.deposit.id && r.credit === 10000 && r.bonus === 0),
+  "admin: the queue shows the split",
+  afterTicket.requests?.some((r) => r.id === sample.deposit.id && r.credit === 250000 && r.bonus === 225000 && r.promoCredit === 225000),
 );
 
 const savedSettings = await admin.json("/api/admin/settings", "PUT", { paymentInstructions: "Pay to e2e test account", whatsappNumber: "233241234567" });
@@ -290,14 +328,86 @@ check("db: settings saved", savedSettings.ok, `status ${savedSettings.status}`);
 me = await loadMember();
 check("db: member sees the new settings", me.settings.paymentInstructions === "Pay to e2e test account");
 
-const newPackage = await admin.json("/api/admin/packages", "POST", { cedis: 333 });
+const newPackage = await admin.json("/api/admin/packages", "POST", {
+  payCedis: 333,
+  creditCedis: 999,
+  label: "E2E package",
+  description: "E2E package description",
+  orderIndex: 7,
+});
 const pkg = await newPackage.json();
 check("db: package added", newPackage.ok, `status ${newPackage.status}`);
+check(
+  "db: package stores independent pay, credit, label and description",
+  pkg.payAmount === 33300 &&
+    pkg.creditAmount === 99900 &&
+    pkg.label === "E2E package" &&
+    pkg.description === "E2E package description" &&
+    pkg.orderIndex === 7 &&
+    pkg.isShown === true &&
+    typeof pkg.createdAt === "string" &&
+    typeof pkg.updatedAt === "string",
+  JSON.stringify(pkg),
+);
 if (pkg.id) {
-  const hidden = await admin.json("/api/admin/packages", "PATCH", { id: pkg.id, active: false });
-  check("db: package hidden", hidden.ok);
+  me = await loadMember();
+  const listed = me.packages.find((p) => p.id === pkg.id);
+  check(
+    "member: the package page reads the same database row",
+    listed?.payAmount === 33300 && listed?.creditAmount === 99900 && listed?.label === "E2E package" && listed?.description === "E2E package description",
+    JSON.stringify(listed),
+  );
+
+  const below = await admin.json("/api/admin/packages", "PATCH", { id: pkg.id, creditCedis: 100 });
+  check("admin: a credit below the payment is refused", below.status === 400, `status ${below.status}`);
+
+  const raisedRes = await admin.json("/api/admin/packages", "PATCH", { id: pkg.id, creditCedis: 1332 });
+  const raised = await raisedRes.json();
+  check("admin: the credit can be raised independently", raisedRes.ok && raised.creditAmount === 133200, `status ${raisedRes.status} ${raised?.error ?? ""}`);
+
+  const hidden = await admin.json("/api/admin/packages", "PATCH", { id: pkg.id, isShown: false });
+  const hiddenBody = await hidden.json();
+  check("db: package hidden", hidden.ok && hiddenBody.isShown === false);
+  me = await loadMember();
+  check("member: a hidden package is not offered", me.packages.every((p) => p.id !== pkg.id));
+  await admin.json("/api/admin/packages", "PATCH", { id: pkg.id, isShown: true });
+  me = await loadMember();
+  check("member: showing the package offers it again", me.packages.some((p) => p.id === pkg.id));
+
   await admin.json("/api/admin/packages", "DELETE", { id: pkg.id });
+  me = await loadMember();
+  check("member: a removed package disappears", me.packages.every((p) => p.id !== pkg.id));
 }
+
+/* ---------- 13b. a package edit never re-prices a pending deposit ---------- */
+const snapPackage = await ensurePackage(150, 3000);
+const snapDeposit = await submitDeposit(snapPackage.id);
+check("snapshot: deposit saved", snapDeposit.res.ok, `status ${snapDeposit.res.status}`);
+check(
+  "snapshot: the request copied pay and credit",
+  snapDeposit.body?.amount === 15000 && snapDeposit.body?.credit === 300000 && snapDeposit.body?.promoCredit === 285000,
+  `${snapDeposit.body?.amount} -> ${snapDeposit.body?.credit}`,
+);
+const repricedRes = await admin.json("/api/admin/packages", "PATCH", { id: snapPackage.id, creditCedis: 4500 });
+const repriced = await repricedRes.json();
+check("snapshot: the package edit is saved", repricedRes.ok && repriced.creditAmount === 450000, `status ${repricedRes.status} ${repriced?.error ?? ""}`);
+me = await loadMember();
+const stillPending = me.requests.find((r) => r.id === snapDeposit.body?.id);
+check(
+  "snapshot: the pending request keeps its original amounts",
+  stillPending?.amount === 15000 && stillPending?.credit === 300000 && stillPending?.promoCredit === 285000,
+  JSON.stringify(stillPending),
+);
+const snapApproved = await decide(snapDeposit.body.id, "approved");
+check("snapshot: the pending deposit approves", snapApproved.res.ok, `status ${snapApproved.res.status}`);
+expectedBalance += 15000;
+expectedPromo += 285000;
+me = await loadMember();
+check(
+  "snapshot: approval credits the snapshot, not the edited package",
+  me.member.balance === expectedBalance && me.member.promoBalance === expectedPromo,
+  `balance ${me.member.balance}, promo ${me.member.promoBalance}`,
+);
 
 /* ---------- 14. sign out, then a protected read ---------- */
 const out = await member.json("/api/auth/sign-out", "POST", {});
@@ -310,7 +420,7 @@ const back = new Jar();
 const signIn = await back.json("/api/auth/sign-in/email", "POST", { email: memberEmail, password });
 check("auth: sign in again", signIn.ok, `status ${signIn.status}`);
 const backMe = await (await back.json("/api/me")).json();
-check("auth: session survives a new request", backMe?.member?.email === memberEmail && backMe.member.balance === expectedBalance);
+check("auth: session survives a new request", backMe?.member?.email === memberEmail && backMe.member.balance === expectedBalance && backMe.member.promoBalance === expectedPromo);
 
 const badPassword = await new Jar().json("/api/auth/sign-in/email", "POST", { email: memberEmail, password: "wrongwrongwrong" });
 check("auth: wrong password is refused", !badPassword.ok, `status ${badPassword.status}`);

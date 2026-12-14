@@ -12,6 +12,7 @@ interface DetailRow {
   phone: string;
   wallet_id: string;
   balance: number;
+  promo_balance: number;
   role: "member" | "admin";
   status: "active" | "suspended";
   can_deposit: boolean;
@@ -33,7 +34,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw new ApiError("Member not found.", 404);
 
     const members = await query<DetailRow>(
-      `select m.id, m.email, m.username, m.phone, m.wallet_id, m.balance, m.role, m.status,
+      `select m.id, m.email, m.username, m.phone, m.wallet_id, m.balance, m.promo_balance, m.role, m.status,
               m.can_deposit, m.can_withdraw, m.admin_note, m.must_change_password,
               m.created_at, m.last_login_at,
               coalesce((select sum(amount) from requests r where r.member_id = m.id and r.type = 'deposit' and r.status = 'approved'), 0)::int as deposits_total,
@@ -105,6 +106,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       phone: row.phone,
       walletId: row.wallet_id,
       balance: row.balance,
+      promoBalance: row.promo_balance ?? 0,
       role: row.role,
       status: row.status,
       canDeposit: row.can_deposit,

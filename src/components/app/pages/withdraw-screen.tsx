@@ -88,6 +88,12 @@ export function WithdrawScreen() {
             <Wallet size={20} aria-hidden="true" />
           </span>
         </div>
+        {member.promoBalance > 0 ? (
+          <p className="mt-2 rounded-xl border border-border bg-background px-4 py-2 text-xs text-text-muted">
+            You also have <span className="font-semibold text-text">{formatMoney(member.promoBalance)}</span> promo
+            credit. It is held separately and cannot be withdrawn.
+          </p>
+        ) : null}
 
         <Eyebrow className="mt-6">New request</Eyebrow>
         <form onSubmit={onSubmit} noValidate className="mt-4 space-y-5">

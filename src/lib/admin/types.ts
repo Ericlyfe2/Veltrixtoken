@@ -11,6 +11,8 @@ export interface AdminMemberRow {
   phone: string;
   walletId: string;
   balance: number;
+  /** Promotional credit in pesewas. It cannot be withdrawn. */
+  promoBalance: number;
   role: "member" | "admin";
   status: MemberStatus;
   canDeposit: boolean;
@@ -132,6 +134,8 @@ export interface Transaction {
   memberName: string;
   type: "deposit" | "withdrawal" | "credit" | "debit";
   amount: number;
+  /** Total deposit value; 0 for manual adjustments and withdrawals. */
+  credit: number;
   bonus: number;
   /** Only manual adjustments record the balance on both sides. */
   balanceBefore: number | null;

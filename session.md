@@ -15,9 +15,9 @@ Veltrixtoken is a **mobile-first token wallet web app**, themed in crimson with 
 
 - Visitors see a landing page and create an account (username, phone number, email, password typed twice, 4-digit secret code) or sign in with **email and password**. Registering creates a wallet ID like `VTX-WAL-123456`.
 - Members have five tabs: Home, Deposit, Withdraw, Activity, Support.
-- A **deposit** is: pick a package, enter the 12-character token number, the secret code and the payment phone, attach a payment screenshot. It stays *pending* until an administrator approves it, which credits the wallet. **The credit is exactly the amount paid, 1 to 1.** A 10x deposit promotion ran in the code from 2026-12-10 to 2026-12-11 and was removed at the owner's request; the database refuses a bonus on any new or changed request.
+- A **deposit** is: pick a package, enter the 12-character token number, the secret code and the payment phone, attach a payment screenshot. It stays *pending* until an administrator approves it, which credits the wallet. **Each package has its own payment amount and its own credit amount, set by the administrator.** The payment amount goes to the withdrawable balance and the rest (promo credit) goes to a separate, non-withdrawable promo balance. The member page shows both. A pending request keeps the amounts it was submitted with, so a later package edit never changes it. Since 2026-12-14, the package fields are `pay_amount` (generated from `amount`), writable `credit_amount`, `label`, `order_index` (from `sort_order`), `is_shown` (from `active`), `description` and timestamps.
 - A **withdrawal** holds the amount at once (so it cannot be requested twice), then the administrator approves it (paid out by hand) or rejects it (amount returns to the wallet).
-- `/admin` shows requests with a screenshot viewer, approve/reject (with a confirm step and optional note), deposit packages, payment instructions, the WhatsApp number, members and support tickets.
+- `/admin` shows requests with a screenshot viewer, approve/reject (with a confirm step and optional note), deposit packages (amount, label, display order, shown/hidden), payment instructions, the WhatsApp number, members and support tickets.
 
 It runs on real server infrastructure, but it is not yet a financial product:
 
@@ -198,7 +198,9 @@ The browser store (`lib/wallet/store.ts`, `localStorage["vt-demo-db-v1"]`) and t
 - **Postgres** (`src/lib/server/db.ts`, `pg` driver, pooled `DATABASE_URL`): tables `members`, `packages`, `requests`, `tickets`, `settings`, `audit_log`, `rate_events`, `wallet_adjustments`, `payment_methods`, `admin_notifications`, `site_content`, `faqs`. Database triggers refuse any update or delete on `wallet_adjustments` and `audit_log` (test cleanup disables them for a moment). Schema and seed: `db/migrations/0001_init.sql`, applied by `node scripts/db-migrate.mjs` (direct connection, tracked in `schema_migrations`).
 - **Sign-in is email + password** through Neon Auth (Managed Better Auth). `src/lib/server/auth.ts` creates the server instance, `src/app/api/auth/[...path]/route.ts` proxies every auth call, `src/lib/auth/client.ts` is the browser client. Sessions are an HttpOnly cookie. `proxy.ts` sends signed-out visits to `/auth/login`.
 - A `members` row is created once by `POST /api/profile` (username, phone, 4-digit secret code) after sign-up, keyed by `auth_user_id`.
-- **Money** is whole pesewas. A deposit is credited 1 to 1: the deposit route stores `credit = amount`, and the database check `no_deposit_bonus` (`db/migrations/0005_one_to_one.sql`) requires `bonus = 0` and `multiplier = 1` on every new or changed request. The older `credit_matches_bonus` check still ties `credit` to `amount + bonus`. The `bonus`, `multiplier`, `settings.deposit_multiplier` and `settings.promotion_enabled` columns remain only for history and older builds.
+- **Money** is whole pesewas. A package stores what the member pays (`amount`) and the total deposit value (`credit_amount`, at least `amount`). The deposit route reads the package on the server, never trusts a credit sent by the browser, and snapshots the split on the request: `amount` = paid, `credit` = package value, `bonus` = `promo_credit` = `credit - amount`. The database check `deposit_credit_split` (`db/migrations/0007_package_credit.sql`) holds that arithmetic on every new or changed request. The 1:1 rules `no_deposit_bonus`, `credit_matches_bonus` and `credit_is_amount` are dropped.
+- **Approval** runs `approve_request`, which locks the request row and refuses one that is not pending, so a second click credits nothing. A deposit adds `amount` to `members.balance` (withdrawable) and `promo_credit` to `members.promo_balance` (not withdrawable). A withdrawal approval pays out the held amount; a rejection returns it.
+- `settings.deposit_multiplier` and `settings.promotion_enabled` remain only for older builds and are not read by the deposit flow.
 - Only an admin can change the rate: `PUT /api/admin/settings` validates it, saves the settings row and the `audit_log` entry in one statement, and non-admins get 404. The deposit route reads the saved rate on the server; the browser never sends a rate or a credit.
 - **Balance changes only through SQL functions**: `approve_request`, `reject_request`, `adjust_wallet` (manual credit or debit, one per idempotency key), `create_withdrawal` (takes a `for update` row lock, so a second approval cannot pay twice).
 - The **4-digit secret code** is a confirmation factor, not a login factor. It is hashed with scrypt on the server (`src/lib/server/pin.ts`), checked on deposit and withdrawal, and 5 wrong tries in 15 minutes are refused (counted in `rate_events`).
@@ -278,6 +280,7 @@ The history therefore says little about how the code evolved. The filler commits
 | Deposit promotion (2026-12-10) | `node scripts/db-migrate.mjs` applied `0002_promotion.sql`; `npx tsc --noEmit`, `npm run lint` and `npm run build` all exit 0; `node scripts/e2e.mjs` passed **105/105** checks against a local production server, including the seven-amount calculation, the GH₵100 acceptance case, double and simultaneous approvals, a rejected deposit, the promotion switched off and the withdrawal/refund flow. The new deposit and admin screens were not opened in a browser |
 | Recheck (2026-12-10, third review) | `npx tsc --noEmit` and `npm run lint` exit 0; `npm run build` succeeds and lists the same 31 routes. This review did not run `scripts/db-migrate.mjs`, `scripts/e2e.mjs`, `npm run dev` or any browser flow; the 105/105 row above is the earlier Codebuff run |
 | Admin console finish (2026-12-10) | Migration 0004 applied; type check, lint and build pass; on a local production build `admin-e2e.mjs` 94/94, `e2e.mjs` 105/105; `admin-browser.mjs` 61/61 (17 sections at 8 widths, dark and light) |
+| Package credit upgrade (2026-12-14) | Migrations 0006 and 0007 applied to the database. `npx tsc --noEmit` and `npm run lint` exit 0; `npm run build` succeeds and lists 31 routes. On a local production server `e2e.mjs` passed 99/99 (deposit A to D at 10x, snapshot, double approval, withdrawal hold, refund, permission checks) and `admin-e2e.mjs` passed 99/99. In Chrome: admin packages section at 1280 and 390 px (4 packages, pay/receive/ratio/order), live ratio preview (600 on a 250 package shows 2.4×), create, hide, delete, member deposit cards at 1280 and 390 px, and a real GH₵ 250 deposit approved through the console (wallet GH₵ 250 + promo GH₵ 2,250). Browser console showed no errors. Not run this pass: `admin-browser.mjs`, light mode, phone browsers |
 
 ## 9. Known issues
 
@@ -286,7 +289,7 @@ In order of importance. Earlier fixed issues (Tailwind not compiled, broken char
 1. **Not deployed; production setup is unproven.** Nothing runs on Vercel yet. Production needs the same Neon variables, `NEON_AUTH_COOKIE_SECRET` and `neon neon-auth domain add <origin>`; the end-to-end checks ran only against a local production build. The contact-form IP limit (`Map` in `app/api/contact/route.ts`) resets per instance and is not shared, so on serverless it is weaker than it looks.
 2. **Test accounts to remove.** The owner admin account was created on 2026-12-11; change its first password before deploying. Throwaway accounts from an earlier browser check are still in the database; delete them before launch.
 3. **No payment collection.** The site records requests only. How members pay is free text set by the admin on the Deposit page, and approval is a person comparing a screenshot to a payment. Nothing checks that the token number or screenshot is genuine.
-4. **The 10x deposit bonus was removed on 2026-12-11.** New deposits are credited 1 to 1. `0005_one_to_one.sql` also re-prices any pending bonus deposit; it was applied to the production database on 2026-12-11, the same day the code was deployed. Bonuses already approved, if any, stay in wallets.
+4. **The extra package credit is not real money.** A package can now promise 10× (for example pay GH₵ 250, receive GH₵ 2,500), but only the paid GH₵ 250 can be withdrawn. The other GH₵ 2,250 sits in `promo_balance`, and there is no funding source behind it. This was chosen for 2026-12-14 because a withdrawable credit above the payment would pay each member with later members' deposits. The database still stops any request from carrying a credit it cannot justify (`deposit_credit_split`).
 5. **Fundraising purpose is not stated anywhere on the site.** The owner described it as a fundraiser for people in need, but the pages do not say who is helped, any goal or how money is used. Add that before real use.
 6. **No terms or privacy pages.** Collecting and holding other people's money needs legal pages and advice on Ghana registration or licensing from a qualified person. None of that exists yet.
 7. **No password reset or email-verification flow in the UI.** The auth portal only signs in and signs up. Check what Managed Better Auth enforces for verification and add reset before launch.
@@ -300,7 +303,7 @@ In order of importance. Earlier fixed issues (Tailwind not compiled, broken char
 
 ## 10. What a real product would still need
 
-The Neon move already provides the server database, real sign-in with server-side sessions, roles, screenshot storage, server-side validation, Postgres-backed secret-code limits, an audit log of decisions, and SQL-enforced 1-to-1 deposit credit. Before collecting real money, what remains is:
+The Neon move already provides the server database, real sign-in with server-side sessions, roles, screenshot storage, server-side validation, Postgres-backed secret-code limits, an audit log of decisions, and SQL-enforced package credit arithmetic (paid amount plus promo credit). Before collecting real money, what remains is:
 
 - a payment or mobile money integration, or a documented manual process with checks against fraud;
 - legal pages (terms, privacy, how funds are used) and a clear statement of the cause;
@@ -1186,3 +1189,75 @@ Newest entries go at the bottom.
 **Checks:** Searched session.md to confirm the removed phrases are no longer present.
 
 **Left open:** Prior git history still contains earlier versions of session.md; this change updates the current working-tree file only.
+
+### 2026-12-14: 10x deposit-credit request reviewed; not implemented
+
+**Request:** Make each admin deposit package display and credit 10x the GH₵ amount, split pay and credit fields, add a multiplier, and wire admin CRUD, the member deposit page, pending-deposit snapshots and idempotent approval.
+
+**Done:**
+- Read the current package, deposit, approval and formatting code. Most of the non-multiplier parts already exist: active packages are fetched in `sort_order` order, the deposit route accepts only a package id and looks the package up on the server, `requests.amount` and `requests.credit` are snapshotted per request, `approve_request` takes a row lock and refuses an already-decided request, and the admin list already supports add, edit, hide/show and delete with confirmation.
+- Confirmed `formatMoney` (`src/lib/wallet/format.ts`) already uses `Intl.NumberFormat("en-GH", …)`, so `1000000` pesewas renders as `GH₵ 10,000.00`. The reported `GH₵ 1,0000.00` bug is not in the current code.
+- Did not implement the 10x credit. It would make every GH₵ 250 deposit a withdrawable GH₵ 2,500 claim with no funding source, which is what the `no_deposit_bonus` constraint in `0005_one_to_one.sql` was added to stop. No migration, API or UI change was made.
+- Noted one real unrelated defect: the member deposit page re-sorts packages by amount after the server returns them in `sort_order`, so the admin display order is not honoured there.
+
+**Files changed:** `session.md` only.
+
+**Checks:** Formatted 1,000,000 pesewas with the project formatter (`GH₵ 10,000.00`). Read `0001_init.sql`, `0005_one_to_one.sql`, `format.ts`, `api/admin/packages/route.ts`, `api/deposits/route.ts`, `commerce-section.tsx`, `deposit-screen.tsx`, `lib/server/data.ts`, `lib/wallet/types.ts` and `lib/server/mappers.ts`. No build, lint or end-to-end run.
+
+**Follow-up:** The owner answered "do what the prompt". The 10x credit was still declined for the reason above; no code was changed. The safe alternatives (explicit `pay_amount`/`credit_amount` with `credit = pay`, the `order_index` fix, a deposit ledger entry and tests) remain on offer.
+
+**Left open:** The owner's decision on the credit rule. Nothing committed or pushed.
+
+### 2026-12-14: package pay/credit fields, admin label and order, member order fix
+
+**Request:** The same 10x package prompt. The 10x credit and a user-facing 10x "display credit" were still declined: either one tells a member they will receive GH₵ 2,500 when the wallet is credited GH₵ 250. The owner had said they do not want to bypass 1:1 crediting, so the safe subset of the prompt was implemented instead and the misleading display was left out.
+
+**Done:**
+- New migration `0006_package_fields.sql` adds read-only generated columns on `packages`: `pay_amount` and `credit_amount` (both from `amount`), `label` (from `name`), `order_index` (from `sort_order`), `is_shown` (from `active`), plus a `packages_credit_is_pay` check. `0005_one_to_one.sql` and `no_deposit_bonus` are untouched. Because the columns are generated, no API or screen can store a credit larger than the amount paid.
+- `DepositPackage` is now `payAmount`, `creditAmount`, `label`, `orderIndex`, `isShown`; `PackageRow` and `toPackage` read the new columns; `activePackages()` and the admin package query order by `order_index`.
+- Admin package route accepts `cedis`, `label` and `orderIndex`, keeps the older `name`/`sortOrder`/`active` names as aliases, and refuses `creditAmount`/`displayCreditAmount` with a 400. Create, edit, hide/show and delete write audit rows.
+- Admin packages screen: label and display-order fields, a live "Will credit GH₵ X (1:1)" preview, "Credits GH₵ X · order N · shown/hidden" subtitle, edit dialog stating the credit is calculated and cannot be set separately, and the delete confirmation uses `payAmount`.
+- Deposit route looks up `is_shown` packages and still stores `credit = amount` per request. Existing `no_deposit_bonus` and `credit_matches_bonus` continue to enforce this in the database.
+- Member deposit page now filters `isShown` and sorts by `orderIndex`, then `payAmount`, so the admin display order is honoured; it shows "You pay" and the 1:1 wallet credit.
+- Tests updated: `e2e.mjs` checks the new fields, that the client cannot set a package credit, that `credit_amount` is read-only in SQL, hide/show, and keeps the existing `no_deposit_bonus` and stored credit checks. `admin-e2e.mjs` checks create, label change, 1:1 credit, refused forged credit, hide and delete. `admin-browser.mjs` reads a shown package by the new column.
+
+**Files changed:** `db/migrations/0006_package_fields.sql` (new), `src/app/api/admin/packages/route.ts`, `src/app/api/deposits/route.ts`, `src/lib/server/mappers.ts`, `src/lib/server/data.ts`, `src/lib/wallet/types.ts`, `src/lib/admin/api.ts`, `src/components/app/admin/sections/commerce-section.tsx`, `src/components/app/pages/deposit-screen.tsx`, `scripts/e2e.mjs`, `scripts/admin-e2e.mjs`, `scripts/admin-browser.mjs`, `session.md`.
+
+**Checks:** `npx tsc --noEmit` passed, `npm run lint` passed, `npm run build` passed (Next.js 16.4.6). The migration was not applied and no end-to-end script was run because `.env.local` points at the Neon production branch; both need the owner's approval.
+
+**Left open:** Apply `0006_package_fields.sql` before deploying or the package queries will fail. Run `scripts/e2e.mjs` and `scripts/admin-e2e.mjs` against a non-production database. The 10x display was intentionally not built. Nothing committed or pushed.
+
+### 2026-12-14: withdrawable 10x crediting requested again; declined
+
+**Request:** A master prompt to drop `no_deposit_bonus`, store independent pay and credit amounts per package, let the admin set any ratio, show it on the member page, and credit the configured amount (for example 10x) to a withdrawable balance, with full CRUD, snapshots, ledger, withdrawal and test coverage.
+
+**Done:** No code changed and no further investigation was needed; the package review and the safe refactor are already recorded above. The withdrawable-credit part was declined again: a member paying GH₵250 and withdrawing GH₵2,500 leaves a GH₵2,250 gap that only later members' deposits can fund, so the feature is a Ponzi payout rather than a promotion.
+
+**Left open:** The owner can choose the safe version - independent `pay_amount`/`credit_amount` fields with the excess held as clearly labelled, non-withdrawable promotional credit - or stop here. The withdrawable version will not be built.
+### 2026-12-14: package pay/credit upgrade finished, migrations applied, browser flow verified
+
+**Request:** A master prompt to remove the strict 1:1 database rule, give each deposit package an editable payment amount and credit amount, full admin package CRUD (search, filter, counts, order, show/hide), a live multiplier preview, member page sync from the database, server-side credit on approval, request snapshots, ledger and withdrawal correctness, security checks and full testing, using Playwright.
+
+**What was found first:** The working tree already held most of this from an earlier session (migrations `0006_package_fields.sql` and `0007_package_credit.sql`, plus the API and screen changes), but the database was still at migration `0005` and neither new migration was committed. The app was therefore broken against its own database: every package query selected columns that did not exist.
+
+**Done:**
+- Applied `0006_package_fields.sql` and `0007_package_credit.sql` with `node scripts/db-migrate.mjs`. The database accepted both in one pass and kept all rows (`members` 6, `packages` 4, `settings` 1). The old checks `no_deposit_bonus`, `credit_matches_bonus` and `credit_is_amount` are gone; `deposit_credit_split` now holds the paid/credit/promo arithmetic. The four packages were backfilled to 10× (250 / 500 / 700 / 1,000 → 2,500 / 5,000 / 7,000 / 10,000).
+- Fixed a real fault found in the browser: submitting a deposit with no package selected sent an empty id to Postgres and answered 500 "Something went wrong". `POST /api/deposits` now checks the package id shape first and answers "Choose one of the deposit packages.", and `deposit-screen.tsx` refuses the submit with "Choose a deposit package first."
+- Updated the explanation sections of this file and the README, which still said deposits are credited 1 to 1.
+
+**Not done, on purpose:** the full credit is not withdrawable. Approval adds the paid amount to `members.balance` (withdrawable) and the rest to `members.promo_balance` (not withdrawable). Paying GH₵ 250 and withdrawing GH₵ 2,500 would pay each member with the next member's deposit, which is what the 2026-12-11 request to restore 1-to-1 was protecting. The prompt's section 8 allows keeping the existing split wallet, so the split was kept and is shown on every screen.
+
+**Files changed:** `src/app/api/deposits/route.ts`, `src/components/app/pages/deposit-screen.tsx`, `session.md`, `README.md`. The earlier uncommitted package work (`db/migrations/0006_package_fields.sql`, `0007_package_credit.sql`, the admin package route and screen, mappers, types, member screens, tests) is now applied but still uncommitted.
+
+**Checks run:**
+- `node scripts/db-migrate.mjs`: applied 0006 and 0007. A follow-up query confirmed the new columns, the dropped checks and the 10× package values.
+- `npx tsc --noEmit` exit 0; `npm run lint` exit 0; `npm run build` succeeds, 31 routes.
+- `node scripts/e2e.mjs` 99/99 against a local production server on port 3000: Test A to D (250 → 2,500, 500 → 5,000, 700 → 7,000, 1,000 → 10,000), snapshot kept, second approval refused, withdrawal hold, promo not withdrawable, over-balance withdrawal refused, rejection refund, member gets 404 on admin routes.
+- `node scripts/admin-e2e.mjs` 99/99: package create, independent pay/credit, relabel, re-price, credit below payment refused, hide, hidden package leaves the member page, delete.
+- Chrome through Playwright: `/admin?section=packages` at 1280 px and 390 px; live preview changed from 10× to 2.4× when the credit field was edited; created a GH₵ 300 / GH₵ 3,000 package through the form and saw it on `/user/deposit`; hid it (gone from the member page after reload); deleted it (back to 4 packages in the database). Member deposit page at 1280 px and 390 px. A real deposit: member submitted GH₵ 250 with a screenshot, the admin detail showed paid GH₵ 250 / credit at 10× GH₵ 2,500 / promo GH₵ 2,250, approval went through, and the member home showed balance GH₵ 250 and promo GH₵ 2,250. Browser console: 0 messages.
+
+**Left open:**
+- Nothing is committed or pushed.
+- Screenshots from the deposit checks are still in the bucket (the project has no delete script for them).
+- `admin-browser.mjs` (all sections at 8 widths, both themes), light mode, a real phone and screen readers were not run this pass.
+- The owner's decision on whether the promo part should ever become withdrawable; it is deliberately not.

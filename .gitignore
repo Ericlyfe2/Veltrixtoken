@@ -45,3 +45,5 @@ next-env.d.ts
 # Local scratch files and browser logs (may hold test credentials)
 .tmp-*
 .playwright-mcp/
+.playwright-cli/
+.playwright-shots/

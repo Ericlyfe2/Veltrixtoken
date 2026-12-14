@@ -21,12 +21,20 @@ export function RequestRow({ request }: { request: WalletRequest }) {
             <p className="font-display text-xl font-extrabold text-text">{formatMoney(request.amount)}</p>
             <p className="text-xs text-text-muted">{formatDateTime(request.createdAt)}</p>
           </div>
-          {deposit && request.status === "pending" ? <p className="mt-2 text-xs text-text-muted">Waiting for administrator verification.</p> : null}
+          {deposit && request.status === "pending" ? (
+            <p className="mt-2 text-xs text-text-muted">
+              Waiting for administrator verification. Expected: {formatMoney(request.amount)} to your withdrawable
+              balance
+              {request.promoCredit > 0
+                ? ` and ${formatMoney(request.promoCredit)} promo credit (not withdrawable).`
+                : "."}
+            </p>
+          ) : null}
           {deposit && request.status === "approved" ? (
             <p className="mt-2 text-xs font-semibold text-emerald-500">
-              {formatMoney(request.credit)} added to your wallet
-              {request.bonus > 0
-                ? ` (${formatMoney(request.amount)} you paid plus ${formatMoney(request.bonus)} promotional bonus).`
+              {formatMoney(request.amount)} added to your withdrawable balance
+              {request.promoCredit > 0
+                ? ` and ${formatMoney(request.promoCredit)} added to promo credit (not withdrawable).`
                 : "."}
             </p>
           ) : null}

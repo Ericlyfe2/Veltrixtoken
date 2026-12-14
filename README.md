@@ -2,13 +2,13 @@
 
 Mobile-first token wallet demo built with Next.js App Router, TypeScript, and Tailwind CSS.
 
-Members register, choose a deposit package, submit payment proof (token number, secret code, phone and screenshot), request withdrawals, follow their activity and contact support. An administrator reviews requests at `/admin`. **A deposit credits the wallet exactly what the member paid, 1 to 1.** The database refuses a bonus, and no admin setting can add one.
+Members register, choose a deposit package, submit payment proof (token number, secret code, phone and screenshot), request withdrawals, follow their activity and contact support. An administrator reviews requests at `/admin`. **Each deposit package has its own payment amount and credit amount, set by the administrator.** On approval the paid amount goes to the withdrawable balance and the rest goes to a separate promo balance that cannot be withdrawn.
 
 ## Backend on Neon
 Accounts, balances, requests, tickets and settings live in a Postgres database on Neon. Sign-in is email and password through Neon Auth (Managed Better Auth), and payment screenshots are stored in a private Neon Object Storage bucket and read through short-lived signed URLs. Nothing about a wallet is kept in the browser.
 
 - `neon.ts` declares the services for every branch (Auth on, bucket `deposit-screenshots` private). Apply it with `neon deploy`.
-- `db/migrations/0001_init.sql` is the schema: tables, constraints and the SQL functions that move balances. `db/migrations/0002_promotion.sql` added a deposit promotion, which `0005_one_to_one.sql` ends: credit equals the amount paid, and the old columns stay only for history. `0003_super_admin.sql` and `0004_admin_extras.sql` add the admin console's tables (wallet ledger, payment methods, FAQs, notifications, website text) and make the ledger and activity log append-only. Apply them all with `node scripts/db-migrate.mjs`.
+- `db/migrations/0001_init.sql` is the schema: tables, constraints and the SQL functions that move balances. `db/migrations/0003_super_admin.sql` and `db/migrations/0004_admin_extras.sql` add the admin console's tables (wallet ledger, payment methods, FAQs, notifications, website text) and make the ledger and activity log append-only. `0005_one_to_one.sql` briefly forced 1-to-1 credit; `0006_package_fields.sql` and `0007_package_credit.sql` replace it with independent package pay and credit amounts, a snapshot on every request and a non-withdrawable promo balance. Apply them all with `node scripts/db-migrate.mjs`.
 - `scripts/e2e.mjs` checks the whole flow against a running server (sign-up, 1-to-1 credit for seven amounts, duplicate and concurrent approvals, a rejected deposit, screenshot, withdrawal, refund). Run `npm start` in one terminal, then `node scripts/e2e.mjs`.
 
 ## Administrator setup

@@ -17,6 +17,7 @@ interface Row {
   username: string;
   type: Transaction["type"];
   amount: number;
+  credit: number;
   bonus: number;
   balance_before: number | null;
   balance_after: number | null;
@@ -28,15 +29,16 @@ interface Row {
 // Requests and manual adjustments in one list. Adjustments are never shown as deposits.
 const BASE = `
   with ledger as (
-    select r.id, r.ref, r.member_id, r.type, r.amount, r.bonus,
+    select r.id, r.ref, r.member_id, r.type, r.amount, r.credit, r.bonus,
            null::int as balance_before, null::int as balance_after, r.status, r.decided_by as admin_id, r.created_at
       from requests r
     union all
     select w.id, w.ref, w.member_id, w.kind, w.amount, 0,
-           w.balance_before, w.balance_after, 'approved', w.admin_id, w.created_at
+           0, w.balance_before, w.balance_after, 'approved', w.admin_id, w.created_at
       from wallet_adjustments w
   )
-  select l.id, l.ref, l.member_id, m.username, l.type, l.amount, l.bonus, l.balance_before, l.balance_after,
+  select l.id, l.ref, l.member_id, m.username, l.type, l.amount, l.credit, l.bonus,
+         l.balance_before, l.balance_after,
          l.status, a.username as admin_name, l.created_at
     from ledger l
     join members m on m.id = l.member_id
@@ -62,9 +64,9 @@ export async function GET(request: Request) {
       const rows = await query<Row>(`${BASE} order by l.created_at desc limit ${EXPORT_LIMIT}`, filters);
       return csvResponse(
         "veltrixtoken-transactions.csv",
-        ["Reference", "Member", "Type", "Amount GHS", "Bonus GHS", "Balance before", "Balance after", "Status", "Administrator", "Date (UTC)"],
+        ["Reference", "Member", "Type", "Amount GHS", "Credit GHS", "Promo GHS", "Balance before", "Balance after", "Status", "Administrator", "Date (UTC)"],
         rows.map((r) => [
-          r.ref, r.username, r.type, cedis(r.amount), cedis(r.bonus), cedis(r.balance_before), cedis(r.balance_after),
+          r.ref, r.username, r.type, cedis(r.amount), cedis(r.credit), cedis(r.bonus), cedis(r.balance_before), cedis(r.balance_after),
           r.status, r.admin_name, new Date(r.created_at).toISOString(),
         ]),
       );
@@ -84,6 +86,7 @@ export async function GET(request: Request) {
         memberName: r.username,
         type: r.type,
         amount: r.amount,
+        credit: r.credit,
         bonus: r.bonus,
         balanceBefore: r.balance_before,
         balanceAfter: r.balance_after,

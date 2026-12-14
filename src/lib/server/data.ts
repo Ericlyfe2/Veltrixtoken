@@ -13,8 +13,12 @@ import {
 } from "./mappers";
 import type { AdminData, AppData } from "@/lib/wallet/types";
 
+const PACKAGE_COLUMNS = "id, pay_amount, credit_amount, label, description, order_index, is_shown, created_at, updated_at";
+
 export async function activePackages() {
-  const rows = await query<PackageRow>("select id, amount, active, name, sort_order from packages order by sort_order asc, amount asc");
+  const rows = await query<PackageRow>(
+    `select ${PACKAGE_COLUMNS} from packages where is_shown = true order by order_index asc, pay_amount asc`,
+  );
   return rows.map(toPackage);
 }
 
@@ -81,7 +85,9 @@ export async function adminData(): Promise<AdminData> {
   const [members, requests, packages, tickets, settings, totals] = await Promise.all([
     query<MemberRow>("select * from members order by created_at desc"),
     query<RequestRow>("select * from requests order by created_at desc limit 200"),
-    query<PackageRow>("select id, amount, active, name, sort_order from packages order by sort_order asc, amount asc"),
+    query<PackageRow>(
+      `select ${PACKAGE_COLUMNS} from packages order by order_index asc, pay_amount asc`,
+    ),
     query<TicketRow>(
       `select t.*, m.username as member_name, m.phone as member_phone
          from tickets t join members m on m.id = t.member_id

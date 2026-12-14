@@ -127,7 +127,11 @@ export function TransactionsSection({ onOpenMember }: { onOpenMember: (id: strin
                   </Td>
                   <Td className="text-right font-semibold tabular-nums">
                     {formatMoney(t.amount)}
-                    {t.bonus > 0 ? <span className="block text-xs text-amber-500">+{formatMoney(t.bonus)} bonus</span> : null}
+                    {t.type === "deposit" && t.bonus > 0 ? (
+                      <span className="block text-xs text-amber-500">
+                        {formatMoney(t.credit)} total · {formatMoney(t.bonus)} promo
+                      </span>
+                    ) : null}
                   </Td>
                   <Td className="text-right text-xs tabular-nums text-text-muted">
                     {t.balanceBefore !== null && t.balanceAfter !== null ? `${formatMoney(t.balanceBefore)} → ${formatMoney(t.balanceAfter)}` : "—"}

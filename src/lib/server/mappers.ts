@@ -10,6 +10,7 @@ export interface MemberRow {
   phone: string;
   wallet_id: string;
   balance: number;
+  promo_balance?: number;
   pin_hash: string;
   role: "member" | "admin";
   notif_read_at: Date | null;
@@ -31,6 +32,7 @@ export interface RequestRow {
   amount: number;
   credit: number;
   bonus: number;
+  promo_credit?: number;
   multiplier: number;
   phone: string;
   token_number: string | null;
@@ -44,10 +46,14 @@ export interface RequestRow {
 
 export interface PackageRow {
   id: string;
-  amount: number;
-  active: boolean;
-  name?: string;
-  sort_order?: number;
+  pay_amount: number;
+  credit_amount: number;
+  label: string;
+  description: string;
+  order_index: number;
+  is_shown: boolean;
+  created_at?: Date;
+  updated_at?: Date;
 }
 
 export interface TicketRow {
@@ -84,6 +90,7 @@ export function toMember(row: MemberRow): Member {
     phone: row.phone,
     walletId: row.wallet_id,
     balance: row.balance,
+    promoBalance: row.promo_balance ?? 0,
     role: row.role,
     createdAt: new Date(row.created_at).toISOString(),
     notifReadAt: row.notif_read_at ? new Date(row.notif_read_at).toISOString() : null,
@@ -96,6 +103,11 @@ export function toMember(row: MemberRow): Member {
 }
 
 export function toRequest(row: RequestRow): WalletRequest {
+  const promo = row.promo_credit ?? row.bonus ?? 0;
+  const ratio =
+    row.type === "deposit" && row.amount > 0
+      ? row.credit / row.amount
+      : 1;
   return {
     id: row.id,
     ref: row.ref,
@@ -105,7 +117,10 @@ export function toRequest(row: RequestRow): WalletRequest {
     amount: row.amount,
     credit: row.credit,
     bonus: row.bonus ?? 0,
-    multiplier: row.multiplier ?? 1,
+    promoCredit: promo,
+    // Historical promotion rows stored the rate; newer rows store 1 and the
+    // exact ratio is derived from the snapshotted amounts.
+    multiplier: row.multiplier > 1 ? row.multiplier : ratio,
     phone: row.phone,
     tokenNumber: row.token_number ?? undefined,
     network: row.network ?? undefined,
@@ -117,7 +132,19 @@ export function toRequest(row: RequestRow): WalletRequest {
 }
 
 export function toPackage(row: PackageRow): DepositPackage {
-  return { id: row.id, amount: row.amount, active: row.active, name: row.name ?? "", sortOrder: row.sort_order ?? 0 };
+  return {
+    id: row.id,
+    payAmount: row.pay_amount,
+    // The total deposit value, snapshotted onto each request. The part above
+    // pay_amount is promotional credit and stays out of the withdrawable balance.
+    creditAmount: row.credit_amount,
+    label: row.label ?? "",
+    description: row.description ?? "",
+    orderIndex: row.order_index ?? 0,
+    isShown: row.is_shown,
+    createdAt: row.created_at ? new Date(row.created_at).toISOString() : undefined,
+    updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : undefined,
+  };
 }
 
 export function toTicket(row: TicketRow): Ticket {

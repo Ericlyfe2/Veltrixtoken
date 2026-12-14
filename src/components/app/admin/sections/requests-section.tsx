@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ImageIcon, Search } from "lucide-react";
 import { adminApi, type RequestListResponse } from "@/lib/admin/api";
-import { formatDateTime, formatMoney } from "@/lib/wallet/format";
+import { formatDateTime, formatMoney, formatRatio } from "@/lib/wallet/format";
 import { cn } from "@/lib/utils";
 import {
   Badge,
@@ -98,7 +98,7 @@ export function RequestsSection({ type }: { type: "deposit" | "withdrawal" }) {
                 <Th>Reference</Th>
                 <Th>Member</Th>
                 <Th className="text-right">Amount</Th>
-                {type === "deposit" ? <Th className="text-right">Bonus</Th> : <Th>Network</Th>}
+                {type === "deposit" ? <Th className="text-right">Promo credit</Th> : <Th>Network</Th>}
                 <Th>Status</Th>
                 <Th>Submitted</Th>
                 <Th />
@@ -202,8 +202,11 @@ function RequestDetail({ row, onClose, onChanged }: { row: Row; onClose: () => v
           <Info label={deposit ? "Paid from" : "Pay out to"} value={row.phone} />
           <Info label={deposit ? "Token number" : "Network"} value={deposit ? row.tokenNumber ?? "—" : row.network ?? "—"} />
           <Info label={deposit ? "Amount paid" : "Amount"} value={formatMoney(row.amount)} />
-          {deposit ? <Info label={`Bonus at ${row.multiplier}×`} value={formatMoney(row.bonus)} /> : null}
-          {deposit ? <Info label="Wallet credit" value={formatMoney(row.credit)} /> : null}
+          {deposit ? <Info label={`Credit at ${formatRatio(row.multiplier)}`} value={formatMoney(row.credit)} /> : null}
+          {deposit && row.promoCredit > 0 ? (
+            <Info label="Promo credit (not withdrawable)" value={formatMoney(row.promoCredit)} />
+          ) : null}
+          {deposit ? <Info label="Adds to withdrawable balance" value={formatMoney(row.amount)} /> : null}
           {row.decidedAt ? <Info label="Decided" value={formatDateTime(row.decidedAt)} /> : null}
           {row.note ? <Info label="Note" value={row.note} /> : null}
         </dl>
@@ -234,7 +237,7 @@ function RequestDetail({ row, onClose, onChanged }: { row: Row; onClose: () => v
             </div>
             <p className="text-xs text-text-muted">
               {deposit
-                ? "Approval adds the credit once. Rejection credits nothing."
+                ? "Approval adds the paid amount to the withdrawable balance and the rest to promo credit. Rejection credits nothing."
                 : "Approval pays out the held money. Rejection returns it to the wallet."}
             </p>
           </div>
@@ -247,7 +250,11 @@ function RequestDetail({ row, onClose, onChanged }: { row: Row; onClose: () => v
           body={
             deposit
               ? decision === "approved"
-                ? `Add ${formatMoney(row.credit)} to ${row.memberName}. This cannot be undone.`
+                ? `Add ${formatMoney(row.amount)} to ${row.memberName}'s withdrawable balance${
+                    row.promoCredit > 0
+                      ? ` and ${formatMoney(row.promoCredit)} to promo credit (not withdrawable)`
+                      : ""
+                  }. This cannot be undone.`
                 : `Reject the deposit from ${row.memberName}. Nothing is credited.`
               : decision === "approved"
                 ? `Mark ${formatMoney(row.amount)} as paid to ${row.memberName}.`

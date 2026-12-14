@@ -43,6 +43,10 @@ export function HomeScreen() {
           </div>
           <p className="mt-5 font-display text-3xl font-extrabold text-text">{formatMoney(member.balance)}</p>
           <p className="mt-1 text-xs text-text-muted">Current wallet balance</p>
+          <p className="mt-3 rounded-lg bg-surface-soft px-3 py-2 text-xs text-text-muted">
+            Promo credit: <span className="font-semibold text-text">{formatMoney(member.promoBalance)}</span> · tracked
+            separately, not withdrawable.
+          </p>
         </Panel>
 
         <Panel>

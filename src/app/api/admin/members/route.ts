@@ -23,6 +23,7 @@ interface Row {
   phone: string;
   wallet_id: string;
   balance: number;
+  promo_balance: number;
   role: "member" | "admin";
   status: "active" | "suspended";
   can_deposit: boolean;
@@ -44,6 +45,7 @@ function toRow(row: Row): AdminMemberRow {
     phone: row.phone,
     walletId: row.wallet_id,
     balance: Number(row.balance),
+    promoBalance: Number(row.promo_balance ?? 0),
     role: row.role,
     status: row.status,
     canDeposit: row.can_deposit,
@@ -59,7 +61,7 @@ function toRow(row: Row): AdminMemberRow {
 }
 
 const SELECT = `
-  select m.id, m.email, m.username, m.phone, m.wallet_id, m.balance, m.role, m.status,
+  select m.id, m.email, m.username, m.phone, m.wallet_id, m.balance, m.promo_balance, m.role, m.status,
          m.can_deposit, m.can_withdraw, m.admin_note, m.must_change_password,
          m.created_at, m.last_login_at,
          coalesce((select sum(amount) from requests r
