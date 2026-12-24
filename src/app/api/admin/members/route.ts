@@ -138,6 +138,7 @@ const patchSchema = z.object({
     .optional(),
   stage: z.union([z.number().int().min(0).max(4), z.null()]).optional(),
   blocked: z.boolean().optional(),
+  mustChangePassword: z.boolean().optional(),
 });
 
 /** Changes one member account and writes what changed to the audit log. */
@@ -169,6 +170,7 @@ export async function PATCH(request: Request) {
     if (body.phone !== undefined) push("phone", body.phone.replace(/[^\d+]/g, ""));
     if (body.stage !== undefined) push("stage", body.stage);
     if (body.blocked !== undefined) push("blocked", body.blocked);
+    if (body.mustChangePassword !== undefined) push("must_change_password", body.mustChangePassword);
 
     if (sets.length === 0) throw new ApiError("Nothing to change.");
 

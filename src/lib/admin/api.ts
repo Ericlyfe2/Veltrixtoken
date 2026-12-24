@@ -134,7 +134,13 @@ export const adminApi = {
     phone?: string;
     stage?: number | null;
     blocked?: boolean;
+    mustChangePassword?: boolean;
   }) => call<AdminMemberRow>("/api/admin/members", json(input, "PATCH")),
+
+  deleteMember: (id: string) => call<{ ok: true }>(`/api/admin/members/${id}`, { method: "DELETE" }),
+
+  clearMemberHistory: (id: string) =>
+    call<{ ok: true; deleted: number }>(`/api/admin/members/${id}`, json({ action: "clear_history" })),
 
   adjustments: (q = "") => call<{ rows: WalletAdjustment[] }>(`/api/admin/wallet?q=${encodeURIComponent(q)}`),
   adjustWallet: (input: { memberId: string; kind: "credit" | "debit"; amount: number; reason: string; key: string }) =>

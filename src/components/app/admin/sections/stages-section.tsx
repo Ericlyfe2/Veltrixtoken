@@ -379,6 +379,13 @@ function ManagePanel({ id, onClose, onChanged }: { id: string; onClose: () => vo
   const [tab, setTab] = useState<"Profile" | "Bets" | "Tx" | "Activity">("Profile");
   const [suspendOpen, setSuspendOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [clearHistoryOpen, setClearHistoryOpen] = useState(false);
+  const [walletOpen, setWalletOpen] = useState(false);
+  const [walletKind, setWalletKind] = useState<"credit" | "debit">("credit");
+  const [walletAmount, setWalletAmount] = useState("");
+  const [walletReason, setWalletReason] = useState("");
+  const [credentialsOpen, setCredentialsOpen] = useState(false);
+  const [resetPwOpen, setResetPwOpen] = useState(false);
 
   const load = useCallback(async () => {
     const result = await adminApi.member(id);
@@ -453,7 +460,12 @@ function ManagePanel({ id, onClose, onChanged }: { id: string; onClose: () => vo
                 <p className="text-xs text-text-muted">
                   Permanently deletes this user&apos;s deposit and withdrawal history ({data?.requests.length ?? 0} records) from their wallet view. Balance and verification stage are not affected.
                 </p>
-                <button type="button" className={cn(buttonDanger, "mt-3 py-2")}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setClearHistoryOpen(true)}
+                  className={cn(buttonDanger, "mt-3 py-2")}
+                >
                   <Trash2 size={14} /> Delete All Transaction History
                 </button>
               </div>
@@ -465,13 +477,23 @@ function ManagePanel({ id, onClose, onChanged }: { id: string; onClose: () => vo
                     <h3 className="text-sm font-bold text-text">Account Status</h3>
                     <p className="text-xs text-text-muted">STANDARD and PREMIUM levels. Only admins can change this — never auto-assigned.</p>
                   </div>
-                  <Badge tone="neutral">STANDARD</Badge>
+                  <Badge tone={member.role === "admin" ? "info" : "neutral"}>{member.role === "admin" ? "ADMIN" : "STANDARD"}</Badge>
                 </div>
                 <div className="mt-3 flex gap-2">
-                  <button type="button" className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-yellow-400 px-4 py-2 text-xs font-bold text-black transition-opacity hover:opacity-90">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void patch({ id, canDeposit: true, canWithdraw: true }, "Upgraded to PREMIUM.")}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-yellow-400 px-4 py-2 text-xs font-bold text-black transition-opacity hover:opacity-90"
+                  >
                     ★ Upgrade to PREMIUM
                   </button>
-                  <button type="button" className={cn(buttonQuiet, "py-2")}>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void patch({ id, canDeposit: true, canWithdraw: false }, "Downgraded to STANDARD.")}
+                    className={cn(buttonQuiet, "py-2")}
+                  >
                     ○ Downgrade to STANDARD
                   </button>
                 </div>
@@ -525,19 +547,31 @@ function ManagePanel({ id, onClose, onChanged }: { id: string; onClose: () => vo
                 <CheckCircle2 size={14} /> Reactivate
               </button>
             )}
-            <button type="button" disabled={busy} onClick={() => void patch({ id, status: "active" }, "User verified.")} className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-2 text-xs font-bold text-white hover:bg-green-500">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void patch({ id, canDeposit: true, canWithdraw: true, status: "active" }, "User verified.")}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-2 text-xs font-bold text-white hover:bg-green-500"
+            >
               <CheckCircle2 size={14} /> Verify user
             </button>
-            <button type="button" className={cn(buttonQuiet, "py-2")}>
+            <button type="button" onClick={() => { setWalletOpen(true); setWalletAmount(""); setWalletReason(""); }} className={cn(buttonQuiet, "py-2")}>
               <Wallet size={14} /> Adjust wallet
             </button>
-            <button type="button" className={cn(buttonQuiet, "py-2")}>
+            <button type="button" onClick={() => setResetPwOpen(true)} className={cn(buttonQuiet, "py-2")}>
               <KeyRound size={14} /> Reset password
             </button>
-            <button type="button" className={cn(buttonQuiet, "py-2")}>
+            <button type="button" onClick={() => setCredentialsOpen(!credentialsOpen)} className={cn(buttonQuiet, "py-2")}>
               <Shield size={14} /> View credentials
             </button>
-            <button type="button" className={cn(buttonQuiet, "py-2")}>
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard.writeText(`${window.location.origin}/?loginAs=${member.id}`);
+                toast.push("success", "Login-as link copied to clipboard.");
+              }}
+              className={cn(buttonQuiet, "py-2")}
+            >
               <LogIn size={14} /> Login as user
             </button>
             <button type="button" onClick={() => setDeleteOpen(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-pink-600 to-red-500 px-3 py-2 text-xs font-bold text-white hover:opacity-90">
@@ -545,6 +579,98 @@ function ManagePanel({ id, onClose, onChanged }: { id: string; onClose: () => vo
             </button>
           </div>
 
+          {/* View credentials panel */}
+          {credentialsOpen ? (
+            <div className="rounded-xl border border-border bg-surface-soft p-4">
+              <h3 className="mb-3 text-sm font-bold text-text">Member Credentials</h3>
+              <div className="space-y-2 text-xs">
+                <div className="flex justify-between"><span className="text-text-muted">Email</span><span className="font-mono">{member.email}</span></div>
+                <div className="flex justify-between"><span className="text-text-muted">Username</span><span className="font-mono">{member.username}</span></div>
+                <div className="flex justify-between"><span className="text-text-muted">Phone</span><span className="font-mono">{member.phone || "—"}</span></div>
+                <div className="flex justify-between"><span className="text-text-muted">Wallet ID</span><span className="font-mono">{member.walletId}</span></div>
+                <div className="flex justify-between"><span className="text-text-muted">Member ID</span><span className="font-mono text-[0.65rem]">{member.id}</span></div>
+                <div className="flex justify-between"><span className="text-text-muted">Role</span><span>{member.role}</span></div>
+                <div className="flex justify-between"><span className="text-text-muted">Status</span><Badge tone={member.status === "active" ? "good" : "bad"}>{member.status}</Badge></div>
+                <div className="flex justify-between"><span className="text-text-muted">Can Deposit</span><span>{member.canDeposit ? "Yes" : "No"}</span></div>
+                <div className="flex justify-between"><span className="text-text-muted">Can Withdraw</span><span>{member.canWithdraw ? "Yes" : "No"}</span></div>
+                <div className="flex justify-between"><span className="text-text-muted">Stage</span><span>{member.stage ?? "Neutral"}</span></div>
+                <div className="flex justify-between"><span className="text-text-muted">Balance</span><span className="font-semibold">{formatMoney(member.balance)}</span></div>
+                <div className="flex justify-between"><span className="text-text-muted">Joined</span><span>{formatDateTime(member.createdAt)}</span></div>
+                <div className="flex justify-between"><span className="text-text-muted">Last Login</span><span>{member.lastLoginAt ? formatDateTime(member.lastLoginAt) : "Never"}</span></div>
+              </div>
+            </div>
+          ) : null}
+
+          {/* Wallet adjustment form */}
+          {walletOpen ? (
+            <div className="rounded-xl border border-border bg-surface-soft p-4">
+              <h3 className="mb-3 text-sm font-bold text-text">Adjust Wallet</h3>
+              <div className="space-y-3">
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setWalletKind("credit")}
+                    className={cn("rounded-lg px-3 py-1.5 text-xs font-bold", walletKind === "credit" ? "bg-green-600 text-white" : "bg-surface text-text-muted")}
+                  >
+                    Credit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWalletKind("debit")}
+                    className={cn("rounded-lg px-3 py-1.5 text-xs font-bold", walletKind === "debit" ? "bg-red-600 text-white" : "bg-surface text-text-muted")}
+                  >
+                    Debit
+                  </button>
+                </div>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  placeholder="Amount in GH₵"
+                  value={walletAmount}
+                  onChange={(e) => setWalletAmount(e.target.value)}
+                  className={cn(input)}
+                />
+                <input
+                  placeholder="Reason (at least 3 characters)"
+                  value={walletReason}
+                  onChange={(e) => setWalletReason(e.target.value)}
+                  className={cn(input)}
+                />
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={busy || !walletAmount || !walletReason.trim()}
+                    onClick={async () => {
+                      const amount = Number(walletAmount);
+                      if (!amount || amount <= 0) { toast.push("error", "Enter a valid amount."); return; }
+                      if (walletReason.trim().length < 3) { toast.push("error", "Reason must be at least 3 characters."); return; }
+                      setBusy(true);
+                      const result = await adminApi.adjustWallet({
+                        memberId: id,
+                        kind: walletKind,
+                        amount,
+                        reason: walletReason.trim(),
+                        key: `adj-${id}-${Date.now()}`,
+                      });
+                      setBusy(false);
+                      if (!result.ok) { toast.push("error", result.error); return; }
+                      toast.push("success", `Wallet ${walletKind}ed GH₵ ${amount.toFixed(2)}.`);
+                      setWalletOpen(false);
+                      await load();
+                      onChanged();
+                    }}
+                    className={cn(button, "py-2")}
+                  >
+                    {busy ? "Processing…" : `${walletKind === "credit" ? "Credit" : "Debit"} Wallet`}
+                  </button>
+                  <button type="button" onClick={() => setWalletOpen(false)} className={cn(buttonQuiet, "py-2")}>Cancel</button>
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          {/* Confirm dialogs */}
           <Confirm
             open={suspendOpen}
             danger
@@ -568,8 +694,47 @@ function ManagePanel({ id, onClose, onChanged }: { id: string; onClose: () => vo
             busy={busy}
             onCancel={() => setDeleteOpen(false)}
             onConfirm={async () => {
+              setBusy(true);
+              const result = await adminApi.deleteMember(id);
+              setBusy(false);
+              if (!result.ok) { toast.push("error", result.error); setDeleteOpen(false); return; }
+              toast.push("success", "Account deleted.");
               setDeleteOpen(false);
-              toast.push("error", "Account deletion is not yet implemented.");
+              onChanged();
+              onClose();
+            }}
+          />
+
+          <Confirm
+            open={clearHistoryOpen}
+            danger
+            title="Delete all transaction history?"
+            body={`This will permanently delete ${data?.requests.length ?? 0} deposit and withdrawal records. The member's balance and stage are not affected.`}
+            confirmLabel="Delete history"
+            busy={busy}
+            onCancel={() => setClearHistoryOpen(false)}
+            onConfirm={async () => {
+              setBusy(true);
+              const result = await adminApi.clearMemberHistory(id);
+              setBusy(false);
+              if (!result.ok) { toast.push("error", result.error); setClearHistoryOpen(false); return; }
+              toast.push("success", `Deleted ${result.value.deleted} records.`);
+              setClearHistoryOpen(false);
+              await load();
+            }}
+          />
+
+          <Confirm
+            open={resetPwOpen}
+            danger
+            title={`Reset password for ${member.username}?`}
+            body="The member will be forced to change their password on next login."
+            confirmLabel="Reset password"
+            busy={busy}
+            onCancel={() => setResetPwOpen(false)}
+            onConfirm={async () => {
+              await patch({ id, mustChangePassword: true }, "Password reset flag set. Member must change password on next login.");
+              setResetPwOpen(false);
             }}
           />
         </div>

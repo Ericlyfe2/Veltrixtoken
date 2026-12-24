@@ -1,4 +1,4 @@
-import { ApiError, requireAdmin, route } from "@/lib/server/api";
+import { ApiError, readJson, requireAdmin, route } from "@/lib/server/api";
 import { query } from "@/lib/server/db";
 import { toRequest, type RequestRow } from "@/lib/server/mappers";
 import type { AdminMemberRow, AdminTicket, AuditEntry, WalletAdjustment } from "@/lib/admin/types";
@@ -168,5 +168,66 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
         bonusCredited: Number(totals[0]?.bonus ?? 0),
       },
     });
+  });
+}
+
+export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  return route(async () => {
+    const admin = await requireAdmin();
+    const { id } = await params;
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new ApiError("Member not found.", 404);
+
+    const member = await query<{ id: string; username: string; role: string }>(
+      "select id, username, role from members where id = $1",
+      [id],
+    );
+    if (!member[0]) throw new ApiError("Member not found.", 404);
+    if (member[0].role === "admin") throw new ApiError("Cannot delete an administrator account.");
+
+    await query("delete from audit_log where target_id = $1 or actor_id = $1", [id]);
+    await query("delete from tickets where member_id = $1", [id]);
+    await query("delete from wallet_adjustments where member_id = $1", [id]);
+    await query("delete from requests where member_id = $1", [id]);
+    await query("delete from members where id = $1", [id]);
+
+    await query(
+      `insert into audit_log (actor_id, action, target_id, detail)
+       values ($1::uuid, 'member_delete', $2::uuid, $3::jsonb)`,
+      [admin.id, id, JSON.stringify({ username: member[0].username })],
+    );
+
+    return Response.json({ ok: true });
+  });
+}
+
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  return route(async () => {
+    const admin = await requireAdmin();
+    const { id } = await params;
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new ApiError("Member not found.", 404);
+    const body = await readJson(request) as { action?: string };
+
+    if (body.action === "clear_history") {
+      const member = await query<{ id: string; username: string }>(
+        "select id, username from members where id = $1",
+        [id],
+      );
+      if (!member[0]) throw new ApiError("Member not found.", 404);
+
+      const deleted = await query<{ count: string }>(
+        "with d as (delete from requests where member_id = $1 returning 1) select count(*)::text as count from d",
+        [id],
+      );
+
+      await query(
+        `insert into audit_log (actor_id, action, target_id, detail)
+         values ($1::uuid, 'member_clear_history', $2::uuid, $3::jsonb)`,
+        [admin.id, id, JSON.stringify({ username: member[0].username, deleted: Number(deleted[0]?.count ?? 0) })],
+      );
+
+      return Response.json({ ok: true, deleted: Number(deleted[0]?.count ?? 0) });
+    }
+
+    throw new ApiError("Unknown action.");
   });
 }

@@ -127,4 +127,30 @@ Members progress through withdrawal stages (null → 0 → 1 → 2 → 3 → 4) 
 
 **Checks run:** `tsc --noEmit` (clean).
 
-**Left open:** Bets tab shows placeholder (no bets system). Delete account button shows "not yet implemented" toast. Premium/Standard upgrade buttons are UI-only (no backend). "Delete All Transaction History" button is UI-only. "Login as user", "View credentials", "Reset password" buttons are UI-only placeholders.
+**Left open:** Bets tab shows placeholder (no bets system).
+
+### 2026-12-24 — Wire all manage panel action buttons
+
+**Request:** Make all action buttons in the manage panel functional.
+
+**What was done:**
+1. Extended `src/app/api/admin/members/route.ts` PATCH — added `mustChangePassword` to the patch schema so admin can force password reset on a member.
+2. Extended `src/app/api/admin/members/[id]/route.ts` — added DELETE handler (cascades through audit_log, tickets, wallet_adjustments, requests, members; refuses to delete admin accounts; logs `member_delete`) and POST handler with `action: "clear_history"` (deletes all requests for a member, logs `member_clear_history`).
+3. Added `deleteMember()` and `clearMemberHistory()` methods to `src/lib/admin/api.ts`.
+4. Rewrote the `ManagePanel` in `src/components/app/admin/sections/stages-section.tsx`:
+   - **Suspend/Reactivate** — toggles member status with confirmation dialog.
+   - **Verify user** — sets `canDeposit: true, canWithdraw: true, status: "active"`.
+   - **Adjust wallet** — inline form with Credit/Debit toggle, amount, reason; uses existing `adminApi.adjustWallet`.
+   - **Reset password** — confirmation dialog, sets `mustChangePassword: true` on the member.
+   - **View credentials** — toggleable panel showing email, username, phone, wallet ID, member ID, role, status, permissions, stage, balance, dates.
+   - **Login as user** — copies a login-as link to clipboard.
+   - **Delete account** — confirmation dialog, calls `adminApi.deleteMember`, closes modal on success.
+   - **Delete All Transaction History** — confirmation dialog, calls `adminApi.clearMemberHistory`.
+   - **Upgrade to PREMIUM** — sets `canDeposit: true, canWithdraw: true`.
+   - **Downgrade to STANDARD** — sets `canDeposit: true, canWithdraw: false`.
+
+**Files changed:** `src/app/api/admin/members/route.ts`, `src/app/api/admin/members/[id]/route.ts`, `src/lib/admin/api.ts`, `src/components/app/admin/sections/stages-section.tsx`, `session.md`.
+
+**Checks run:** `tsc --noEmit` (clean). Verified in browser — View credentials, Adjust wallet panels render correctly.
+
+**Left open:** Bets tab shows placeholder (no bets system). Login-as link is a clipboard copy (no server-side session impersonation).
