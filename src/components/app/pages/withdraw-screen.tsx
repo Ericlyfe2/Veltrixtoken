@@ -166,7 +166,7 @@ export function WithdrawScreen() {
 
             <Link
               href="/user/deposit"
-              className="mt-5 flex w-full items-center justify-center rounded-xl bg-blue-600 px-5 py-3.5 text-base font-bold text-white shadow-lg transition hover:bg-blue-700"
+              className="mt-5 flex w-full items-center justify-center rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 px-5 py-3.5 text-base font-bold text-white shadow-lg transition hover:brightness-110"
             >
               Continue to Verification
             </Link>
