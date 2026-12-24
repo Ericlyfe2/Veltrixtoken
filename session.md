@@ -154,3 +154,17 @@ Members progress through withdrawal stages (null → 0 → 1 → 2 → 3 → 4) 
 **Checks run:** `tsc --noEmit` (clean). Verified in browser — View credentials, Adjust wallet panels render correctly.
 
 **Left open:** Bets tab shows placeholder (no bets system). Login-as link is a clipboard copy (no server-side session impersonation).
+
+### 2026-12-24 — Wire Neutral stage withdrawal gate popup
+
+**Request:** Make the GHS 600 deposit requirement popup show only for Neutral stage members when they attempt to withdraw.
+
+**What was done:**
+1. Updated `src/components/app/pages/withdraw-screen.tsx` — the `onSubmit` handler now checks `member.stage === null` (Neutral): if so, shows the deposit verification popup; otherwise calls `api.submitWithdrawal` to actually submit the withdrawal request.
+2. Updated `src/components/app/admin/sections/stages-section.tsx` — changed the Neutral stage description from "needs GHS 1,000 deposited" to "needs GHS 600 deposited" to match the popup amount.
+
+**Files changed:** `src/components/app/pages/withdraw-screen.tsx`, `src/components/app/admin/sections/stages-section.tsx`, `session.md`.
+
+**Checks run:** `tsc --noEmit` (clean). Verified in browser — Neutral stage member sees GHS 600 popup on withdrawal attempt.
+
+**Left open:** None.

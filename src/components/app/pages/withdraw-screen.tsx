@@ -33,8 +33,20 @@ export function WithdrawScreen() {
       return;
     }
 
-    // Show deposit verification popup instead of submitting
-    setShowVerify(true);
+    if (member.stage === null) {
+      setShowVerify(true);
+      return;
+    }
+
+    setPending(true);
+    const result = await api.submitWithdrawal({ amount: pesewas, network, phone, pin: "" });
+    setPending(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setDone(result.value);
+    void refresh();
   }
 
   if (done) {
