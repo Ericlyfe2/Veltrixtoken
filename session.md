@@ -96,3 +96,20 @@ Members progress through withdrawal stages (null → 0 → 1 → 2 → 3 → 4) 
 **Checks run:** `tsc --noEmit` (clean).
 
 **Left open:** The GHS 600 deposit requirement is hardcoded as `DEPOSIT_REQUIRED = 60_000` pesewas. The withdrawal API server-side gates remain in place unchanged.
+
+### 2026-12-24 — Build Player stages admin panel and run migration
+
+**Request:** Run the stage/blocked migration against the database and build a "Player stages" admin panel matching the StakePoint design — card grid showing member counts per stage with descriptions, progress bars, flow visualization, Refresh and Export CSV.
+
+**What was done:**
+1. Ran `0009_stage_and_blocked.sql` migration against the Neon production database — `stage` and `blocked` columns now exist on `members`.
+2. Created `src/app/api/admin/stages/route.ts` — API endpoint that returns per-stage member counts and total base.
+3. Added `stages()` method to `src/lib/admin/api.ts`.
+4. Created `src/components/app/admin/sections/stages-section.tsx` — full admin panel with stage cards (color-coded badges, counts, percentages, descriptions), progress bars, flow bar, Refresh and Export CSV buttons.
+5. Updated `src/components/app/admin/admin-shell.tsx` — added "Player stages" nav entry under Operations (with Activity icon), imported and rendered `StagesSection`, renamed "Members" to "Users" in nav.
+
+**Files changed:** `src/app/api/admin/stages/route.ts` (new), `src/components/app/admin/sections/stages-section.tsx` (new), `src/lib/admin/api.ts`, `src/components/app/admin/admin-shell.tsx`, `session.md`.
+
+**Checks run:** `tsc --noEmit` (clean).
+
+**Left open:** None.
