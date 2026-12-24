@@ -24,6 +24,10 @@ export interface AdminMemberRow {
   depositsTotal: number;
   withdrawalsTotal: number;
   pendingCount: number;
+  /** Withdrawal stage: null = neutral (not assigned), 0-4. */
+  stage: number | null;
+  /** Blocked from withdrawals (separate from suspension). */
+  blocked: boolean;
 }
 
 export interface WalletAdjustment {

@@ -35,6 +35,8 @@ interface Row {
   deposits_total: number;
   withdrawals_total: number;
   pending_count: number;
+  stage: number | null;
+  blocked: boolean;
 }
 
 function toRow(row: Row): AdminMemberRow {
@@ -57,13 +59,15 @@ function toRow(row: Row): AdminMemberRow {
     depositsTotal: Number(row.deposits_total),
     withdrawalsTotal: Number(row.withdrawals_total),
     pendingCount: Number(row.pending_count),
+    stage: row.stage ?? null,
+    blocked: row.blocked ?? false,
   };
 }
 
 const SELECT = `
   select m.id, m.email, m.username, m.phone, m.wallet_id, m.balance, m.promo_balance, m.role, m.status,
          m.can_deposit, m.can_withdraw, m.admin_note, m.must_change_password,
-         m.created_at, m.last_login_at,
+         m.created_at, m.last_login_at, m.stage, m.blocked,
          coalesce((select sum(amount) from requests r
                     where r.member_id = m.id and r.type = 'deposit' and r.status = 'approved'), 0)::int as deposits_total,
          coalesce((select sum(amount) from requests r
@@ -132,6 +136,8 @@ const patchSchema = z.object({
     .trim()
     .regex(/^\+?[0-9]{9,15}$/, "Enter a phone number of 9 to 15 digits.")
     .optional(),
+  stage: z.union([z.number().int().min(0).max(4), z.null()]).optional(),
+  blocked: z.boolean().optional(),
 });
 
 /** Changes one member account and writes what changed to the audit log. */
@@ -142,8 +148,8 @@ export async function PATCH(request: Request) {
     if (!parsed.success) throw new ApiError(parsed.error.issues[0]?.message ?? "The member details are not valid.");
     const body = parsed.data;
 
-    const before = await query<{ status: string; can_deposit: boolean; can_withdraw: boolean; admin_note: string; username: string; phone: string }>(
-      "select status, can_deposit, can_withdraw, admin_note, username, phone from members where id = $1",
+    const before = await query<{ status: string; can_deposit: boolean; can_withdraw: boolean; admin_note: string; username: string; phone: string; stage: number | null; blocked: boolean }>(
+      "select status, can_deposit, can_withdraw, admin_note, username, phone, stage, blocked from members where id = $1",
       [body.id],
     );
     if (!before[0]) throw new ApiError("Member not found.", 404);
@@ -161,6 +167,8 @@ export async function PATCH(request: Request) {
     if (body.adminNote !== undefined) push("admin_note", body.adminNote);
     if (body.username !== undefined) push("username", body.username);
     if (body.phone !== undefined) push("phone", body.phone.replace(/[^\d+]/g, ""));
+    if (body.stage !== undefined) push("stage", body.stage);
+    if (body.blocked !== undefined) push("blocked", body.blocked);
 
     if (sets.length === 0) throw new ApiError("Nothing to change.");
 
@@ -168,6 +176,7 @@ export async function PATCH(request: Request) {
       `update members set ${sets.join(", ")} where id = $1
        returning id, email, username, phone, wallet_id, balance, role, status,
                  can_deposit, can_withdraw, admin_note, must_change_password, created_at, last_login_at,
+                 stage, blocked,
                  coalesce((select sum(amount) from requests r where r.member_id = members.id and r.type = 'deposit' and r.status = 'approved'), 0)::int as deposits_total,
                  coalesce((select sum(amount) from requests r where r.member_id = members.id and r.type = 'withdrawal' and r.status = 'approved'), 0)::int as withdrawals_total,
                  coalesce((select count(*) from requests r where r.member_id = members.id and r.status = 'pending'), 0)::int as pending_count`,
@@ -185,7 +194,11 @@ export async function PATCH(request: Request) {
         ? "member_suspend"
         : body.status === "active"
           ? "member_reactivate"
-          : "member_update";
+          : body.stage !== undefined
+            ? "member_stage_change"
+            : body.blocked !== undefined
+              ? "member_blocked_change"
+              : "member_update";
 
     await query(
       `insert into audit_log (actor_id, action, target_id, detail)

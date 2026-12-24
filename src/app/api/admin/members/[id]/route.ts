@@ -24,6 +24,8 @@ interface DetailRow {
   deposits_total: number;
   withdrawals_total: number;
   pending_count: number;
+  stage: number | null;
+  blocked: boolean;
 }
 
 /** One member, with their money history, tickets and admin actions. */
@@ -36,7 +38,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const members = await query<DetailRow>(
       `select m.id, m.email, m.username, m.phone, m.wallet_id, m.balance, m.promo_balance, m.role, m.status,
               m.can_deposit, m.can_withdraw, m.admin_note, m.must_change_password,
-              m.created_at, m.last_login_at,
+              m.created_at, m.last_login_at, m.stage, m.blocked,
               coalesce((select sum(amount) from requests r where r.member_id = m.id and r.type = 'deposit' and r.status = 'approved'), 0)::int as deposits_total,
               coalesce((select sum(amount) from requests r where r.member_id = m.id and r.type = 'withdrawal' and r.status = 'approved'), 0)::int as withdrawals_total,
               coalesce((select count(*) from requests r where r.member_id = m.id and r.status = 'pending'), 0)::int as pending_count
@@ -118,6 +120,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       depositsTotal: row.deposits_total,
       withdrawalsTotal: row.withdrawals_total,
       pendingCount: row.pending_count,
+      stage: row.stage ?? null,
+      blocked: row.blocked ?? false,
     };
 
     return Response.json({

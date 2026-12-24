@@ -132,6 +132,8 @@ export const adminApi = {
     adminNote?: string;
     username?: string;
     phone?: string;
+    stage?: number | null;
+    blocked?: boolean;
   }) => call<AdminMemberRow>("/api/admin/members", json(input, "PATCH")),
 
   adjustments: (q = "") => call<{ rows: WalletAdjustment[] }>(`/api/admin/wallet?q=${encodeURIComponent(q)}`),

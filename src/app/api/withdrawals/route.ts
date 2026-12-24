@@ -5,6 +5,8 @@ import { verifyPin } from "@/lib/server/pin";
 import { countRecent, recordEvent } from "@/lib/server/limits";
 import { normalizePhone, validatePin } from "@/lib/wallet/validate";
 import { readSettings } from "@/lib/server/data";
+import { query } from "@/lib/server/db";
+import { normalizeStage, STAGE_MIN_WITHDRAW, WITHDRAW_DEPOSIT_RATIO } from "@/lib/wallet/stages";
 
 export const dynamic = "force-dynamic";
 
@@ -35,10 +37,62 @@ export async function POST(request: Request) {
     if (!phone) throw new ApiError("Enter the 10-digit phone number for the payout.");
     if (!NETWORKS.includes(network)) throw new ApiError("Choose a payout network.");
 
-    // The administrator sets the smallest and largest withdrawal in Settings.
     const settings = await readSettings();
-    if (amount < settings.withdrawMin) throw new ApiError(`The smallest withdrawal is ${(settings.withdrawMin / 100).toFixed(2)} cedis.`);
-    if (amount > settings.withdrawMax) throw new ApiError(`The largest withdrawal is ${(settings.withdrawMax / 100).toFixed(2)} cedis.`);
+
+    // ── Stage-based withdrawal gates (ordered as in stage.md §4.3) ──
+
+    const stage = normalizeStage(member.stage);
+
+    // 1. Blocked gate (first) — except stage 3 where it comes after deposit ratio
+    if (member.blocked && stage !== 3) {
+      throw new ApiError(
+        "Your account is blocked from withdrawals. Make a deposit and contact support to have it reviewed.",
+        403,
+      );
+    }
+
+    // 2. Stage gate — neutral, 0 or 1 cannot withdraw
+    if (stage === null || stage === 0 || stage === 1) {
+      throw new ApiError(
+        "Your account needs a qualifying deposit verified by an administrator before you can withdraw.",
+        403,
+      );
+    }
+
+    // 3. Stage-specific minimum
+    const stageMin = STAGE_MIN_WITHDRAW[stage] ?? settings.withdrawMin;
+    if (amount < stageMin) {
+      throw new ApiError(`The minimum withdrawal at your current stage is GH₵ ${(stageMin / 100).toFixed(2)}.`);
+    }
+
+    // 4. Global max per transaction
+    if (amount > settings.withdrawMax) throw new ApiError(`The largest withdrawal is GH₵ ${(settings.withdrawMax / 100).toFixed(2)}.`);
+
+    // 5. Deposit-ratio gate (10%)
+    const depositRows = await query<{ total: string }>(
+      "select coalesce(sum(amount), 0)::text as total from requests where member_id = $1 and type = 'deposit' and status = 'approved'",
+      [member.id],
+    );
+    const totalDeposited = Number(depositRows[0]?.total ?? 0);
+    const requiredDeposit = Math.round(amount * WITHDRAW_DEPOSIT_RATIO);
+    if (totalDeposited < requiredDeposit) {
+      const shortfall = requiredDeposit - totalDeposited;
+      throw new ApiError(
+        `You need at least GH₵ ${(requiredDeposit / 100).toFixed(2)} in approved deposits to withdraw this amount. ` +
+        `You have GH₵ ${(totalDeposited / 100).toFixed(2)} — deposit GH₵ ${(shortfall / 100).toFixed(2)} more.`,
+      );
+    }
+
+    // 6. Stage 3 blocked lock (comes after deposit ratio passes)
+    if (member.blocked) {
+      throw new ApiError(
+        "Your account is blocked from withdrawals. Contact support to have your account reviewed.",
+        403,
+      );
+    }
+
+    // ── Standard validation ──
+
     const pinError = validatePin(pin);
     if (pinError) throw new ApiError(pinError);
 

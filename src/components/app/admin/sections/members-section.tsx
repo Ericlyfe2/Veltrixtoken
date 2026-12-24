@@ -320,6 +320,46 @@ function MemberDetail({ id, onClose, onChanged, onOpenWallet }: { id: string; on
             </label>
           </div>
 
+          <div className="grid gap-3 rounded-xl border border-border bg-background p-3 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="m-stage">Withdrawal stage</Label>
+              <select
+                id="m-stage"
+                value={member.stage === null ? "" : String(member.stage)}
+                disabled={busy}
+                onChange={(e) => {
+                  const val = e.target.value === "" ? null : Number(e.target.value);
+                  void patch({ id, stage: val }, val === null ? "Stage cleared." : `Stage set to ${val}.`);
+                }}
+                className={input}
+              >
+                <option value="">Neutral (no stage)</option>
+                <option value="0">Stage 0 — New</option>
+                <option value="1">Stage 1 — Verified</option>
+                <option value="2">Stage 2 — Active</option>
+                <option value="3">Stage 3 — Locked</option>
+                <option value="4">Stage 4 — VIP</option>
+              </select>
+              <p className="mt-1 text-[0.65rem] text-text-muted">
+                Stages 0–1 block withdrawals. Stage 3 requires deposit ratio + admin unblock. Stage 4 is VIP.
+              </p>
+            </div>
+            <div>
+              <label className="flex items-center gap-2 text-sm text-text">
+                <input
+                  type="checkbox"
+                  checked={member.blocked}
+                  disabled={busy}
+                  onChange={(e) => void patch({ id, blocked: e.target.checked }, e.target.checked ? "Member blocked from withdrawals." : "Member unblocked.")}
+                />
+                Blocked from withdrawals
+              </label>
+              <p className="mt-1 text-[0.65rem] text-text-muted">
+                Separate from suspension. Stage 3 members are auto-blocked until admin unblocks.
+              </p>
+            </div>
+          </div>
+
           <div>
             <Label htmlFor="admin-note">Internal note (members never see this)</Label>
             <textarea id="admin-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} className={input} />
@@ -352,6 +392,8 @@ function MemberDetail({ id, onClose, onChanged, onOpenWallet }: { id: string; on
                 <Info label="Status" value={member.status} />
                 <Info label="Joined" value={formatDateTime(member.createdAt)} />
                 <Info label="Last sign-in" value={member.lastLoginAt ? formatDateTime(member.lastLoginAt) : "Not recorded"} />
+                <Info label="Withdrawal stage" value={member.stage === null ? "Neutral" : `Stage ${member.stage}`} />
+                <Info label="Blocked" value={member.blocked ? "Yes" : "No"} />
                 <Info label="Pending requests" value={String(member.pendingCount)} />
               </dl>
             ) : null}

@@ -1,6 +1,7 @@
 import { ApiError, readJson, requireAdmin, route, str } from "@/lib/server/api";
-import { queryOne } from "@/lib/server/db";
+import { query, queryOne } from "@/lib/server/db";
 import { toRequest, type RequestRow } from "@/lib/server/mappers";
+import { STAGE_PROMOTE_THRESHOLD } from "@/lib/wallet/stages";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const fn = decision === "approved" ? "approve_request" : "reject_request";
       const row = await queryOne<RequestRow>(`select * from ${fn}($1, $2, $3)`, [id, admin.id, note || null]);
       if (!row) throw new ApiError("Not found.", 404);
+
+      // Auto-promote: when a deposit approval pushes total deposits past the
+      // threshold and the member has no stage yet, promote to stage 0.
+      if (decision === "approved" && row.type === "deposit") {
+        await autoPromoteStage(row.member_id);
+      }
+
       return Response.json(toRequest(row));
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
@@ -31,4 +39,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       throw error;
     }
   });
+}
+
+async function autoPromoteStage(memberId: string) {
+  const rows = await query<{ stage: number | null; total: string }>(
+    `select m.stage,
+            coalesce((select sum(amount) from requests where member_id = m.id and type = 'deposit' and status = 'approved'), 0)::text as total
+       from members m where m.id = $1`,
+    [memberId],
+  );
+  const row = rows[0];
+  if (!row) return;
+  if (row.stage !== null) return;
+  if (Number(row.total) >= STAGE_PROMOTE_THRESHOLD) {
+    await query("update members set stage = 0 where id = $1 and stage is null", [memberId]);
+  }
 }

@@ -21,6 +21,8 @@ export interface MemberRow {
   admin_note?: string;
   must_change_password?: boolean;
   last_login_at?: Date | null;
+  stage?: number | null;
+  blocked?: boolean;
 }
 
 export interface RequestRow {
@@ -82,7 +84,7 @@ export interface SettingsRow {
 
 const iso = (value: Date | null | undefined): string | undefined => (value ? new Date(value).toISOString() : undefined);
 
-export function toMember(row: MemberRow): Member {
+export function toMember(row: MemberRow & { total_deposited?: number }): Member {
   return {
     id: row.id,
     email: row.email,
@@ -99,6 +101,9 @@ export function toMember(row: MemberRow): Member {
     canWithdraw: row.can_withdraw ?? true,
     mustChangePassword: row.must_change_password ?? false,
     lastLoginAt: row.last_login_at ? new Date(row.last_login_at).toISOString() : null,
+    stage: row.stage ?? null,
+    blocked: row.blocked ?? false,
+    totalDeposited: Number(row.total_deposited ?? 0),
   };
 }
 

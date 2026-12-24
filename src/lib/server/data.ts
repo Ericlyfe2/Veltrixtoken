@@ -52,15 +52,20 @@ export async function activePaymentMethods() {
 
 /** Everything the member screens need. */
 export async function memberData(member: MemberRow): Promise<AppData> {
-  const [packages, settings, requests, tickets, methods] = await Promise.all([
+  const [packages, settings, requests, tickets, methods, depositSum] = await Promise.all([
     activePackages(),
     readSettings(),
     query<RequestRow>("select * from requests where member_id = $1 order by created_at desc", [member.id]),
     query<TicketRow>("select * from tickets where member_id = $1 order by created_at desc", [member.id]),
     activePaymentMethods(),
+    query<{ total: string }>(
+      "select coalesce(sum(amount), 0)::text as total from requests where member_id = $1 and type = 'deposit' and status = 'approved'",
+      [member.id],
+    ),
   ]);
+  const memberWithDeposits = { ...member, total_deposited: Number(depositSum[0]?.total ?? 0) };
   return {
-    member: toMember(member),
+    member: toMember(memberWithDeposits),
     packages,
     settings,
     requests: requests.map(toRequest),

@@ -28,6 +28,12 @@ export interface Member {
   /** True after the administrator signs in with the first password. */
   mustChangePassword: boolean;
   lastLoginAt: string | null;
+  /** Withdrawal stage: null = neutral (not yet assigned), 0-4 = progression. */
+  stage: number | null;
+  /** Blocked from withdrawals (separate from suspension). Used for stage 3 lock. */
+  blocked: boolean;
+  /** Sum of approved deposit amounts in pesewas, computed from requests. */
+  totalDeposited: number;
 }
 
 export interface WalletRequest {
