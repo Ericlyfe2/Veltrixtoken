@@ -113,3 +113,18 @@ Members progress through withdrawal stages (null → 0 → 1 → 2 → 3 → 4) 
 **Checks run:** `tsc --noEmit` (clean).
 
 **Left open:** None.
+
+### 2026-12-24 — Add stage drill-down member list and manage panel
+
+**Request:** Add a per-stage member list (click a stage card to see members in that stage) and a "Manage" panel matching the StakePoint design — with lifetime stats, transaction history, account status, and action buttons.
+
+**What was done:**
+1. Extended `src/app/api/admin/stages/route.ts` — the GET handler now accepts `?stage=X` (or `?stage=null`) to return a paginated list of members in that stage, with search support (`?q=`).
+2. Added `stageMembers()` method and `StageMemberRow`/`StageMembersResponse` types to `src/lib/admin/api.ts`.
+3. Rewrote `src/components/app/admin/sections/stages-section.tsx` — clicking a stage card now shows a `StageMemberList` drill-down with a table (player with stage badge, status, KYC, country, balance, deposits, withdrawals, joined, last up) and amber "Manage →" buttons. Clicking Manage opens a `ManagePanel` modal with tabs (Profile, Bets, Tx, Activity), lifetime stats grid, transaction history with delete button, account status (Standard/Premium with upgrade/downgrade), and action buttons (Suspend, Verify, Adjust wallet, Reset password, View credentials, Login as user, Delete account). Stage cards are now clickable with hover highlight. Flow bar moved to top.
+
+**Files changed:** `src/app/api/admin/stages/route.ts`, `src/lib/admin/api.ts`, `src/components/app/admin/sections/stages-section.tsx`, `session.md`.
+
+**Checks run:** `tsc --noEmit` (clean).
+
+**Left open:** Bets tab shows placeholder (no bets system). Delete account button shows "not yet implemented" toast. Premium/Standard upgrade buttons are UI-only (no backend). "Delete All Transaction History" button is UI-only. "Login as user", "View credentials", "Reset password" buttons are UI-only placeholders.

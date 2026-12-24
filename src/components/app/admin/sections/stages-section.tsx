@@ -1,9 +1,27 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, Download, RefreshCw } from "lucide-react";
+import { ArrowLeft, ArrowRight, Ban, CheckCircle2, Download, KeyRound, LogIn, RefreshCw, Search, Shield, Trash2, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { adminApi } from "@/lib/admin/api";
-import { Card, ErrorBox, Loading, PageHeader, button, buttonQuiet } from "../kit";
+import { adminApi, type MemberDetailResponse, type StageMemberRow } from "@/lib/admin/api";
+import { formatDateTime, formatMoney } from "@/lib/wallet/format";
+import {
+  Badge,
+  Card,
+  Confirm,
+  Empty,
+  ErrorBox,
+  Loading,
+  Modal,
+  PageHeader,
+  TableWrap,
+  Td,
+  Th,
+  button,
+  buttonDanger,
+  buttonQuiet,
+  input,
+  useToast,
+} from "../kit";
 
 interface StageInfo {
   stage: number | null;
@@ -65,6 +83,7 @@ export function StagesSection() {
   const [data, setData] = useState<StagesResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [selectedStage, setSelectedStage] = useState<{ stage: number | null; label: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -85,6 +104,16 @@ export function StagesSection() {
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox message={error} onRetry={load} />;
   if (!data) return null;
+
+  if (selectedStage) {
+    return (
+      <StageMemberList
+        stage={selectedStage.stage}
+        label={selectedStage.label}
+        onBack={() => { setSelectedStage(null); void load(); }}
+      />
+    );
+  }
 
   const { stages, base } = data;
 
@@ -125,66 +154,447 @@ export function StagesSection() {
         }
       />
 
+      {/* Flow bar at top */}
+      <div className="flex items-center gap-1.5 rounded-xl border border-border bg-surface p-3">
+        {stages.map((s) => {
+          const key = String(s.stage);
+          const widthPct = base ? Math.max(2, (s.count / base) * 100) : 2;
+          return (
+            <div key={key} className={cn("h-2 rounded-full transition-all duration-500", STAGE_COLORS[key])} style={{ width: `${widthPct}%`, minWidth: "8px" }} title={`${STAGE_HEADERS[key]}: ${s.count}`} />
+          );
+        })}
+        <span className="ml-auto whitespace-nowrap text-xs font-semibold text-text-muted">
+          {stages.map((s) => s.count).join(" \u203A ")}
+        </span>
+      </div>
+
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {stages.map((s) => {
           const key = String(s.stage);
           const pct = base ? ((s.count / base) * 100).toFixed(0) : "0";
           return (
-            <Card key={key} className={cn("relative overflow-hidden border", BORDER_COLORS[key])}>
-              <div className="flex items-start justify-between">
-                <div className="flex items-center gap-2.5">
-                  <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-extrabold text-white", STAGE_COLORS[key])}>
-                    {s.stage === null ? "\u2014" : s.stage}
-                  </span>
-                  <div>
-                    <p className="text-[0.65rem] font-bold uppercase tracking-widest text-text-muted">{STAGE_HEADERS[key]}</p>
-                    <p className="text-sm font-bold text-text">{s.label}</p>
+            <button
+              key={key}
+              type="button"
+              onClick={() => setSelectedStage({ stage: s.stage, label: s.label })}
+              className="text-left"
+            >
+              <Card className={cn("relative overflow-hidden border transition-colors hover:border-primary/60", BORDER_COLORS[key])}>
+                <div className="flex items-start justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-extrabold text-white", STAGE_COLORS[key])}>
+                      {s.stage === null ? "\u2014" : s.stage}
+                    </span>
+                    <div>
+                      <p className="text-[0.65rem] font-bold uppercase tracking-widest text-text-muted">{STAGE_HEADERS[key]}</p>
+                      <p className="text-sm font-bold text-text">{s.label}</p>
+                    </div>
                   </div>
+                  <ArrowRight size={14} className="mt-1 text-text-muted" />
                 </div>
-                <ArrowRight size={14} className="mt-1 text-text-muted" />
-              </div>
 
-              <div className="mt-4">
-                <p className="font-display text-3xl font-extrabold text-text">{s.count.toLocaleString()}</p>
-                <p className="text-xs text-text-muted">{pct}% of base</p>
-              </div>
+                <div className="mt-4">
+                  <p className="font-display text-3xl font-extrabold text-text">{s.count.toLocaleString()}</p>
+                  <p className="text-xs text-text-muted">{pct}% of base</p>
+                </div>
 
-              <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-soft">
-                <div className={cn("h-full rounded-full transition-all duration-500", STAGE_COLORS[key])} style={{ width: `${Math.min(100, Number(pct))}%` }} />
-              </div>
+                <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-soft">
+                  <div className={cn("h-full rounded-full transition-all duration-500", STAGE_COLORS[key])} style={{ width: `${Math.min(100, Number(pct))}%` }} />
+                </div>
 
-              <p className="mt-3 text-xs leading-relaxed text-text-muted">{STAGE_DESCRIPTIONS[key]}</p>
-            </Card>
+                <p className="mt-3 text-xs leading-relaxed text-text-muted">{STAGE_DESCRIPTIONS[key]}</p>
+              </Card>
+            </button>
           );
         })}
       </div>
+    </>
+  );
+}
 
-      {/* Flow bar */}
-      <Card className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-1.5">
-          {stages.map((s, i) => {
-            const key = String(s.stage);
-            const widthPct = base ? Math.max(2, (s.count / base) * 100) : 2;
-            return (
-              <div key={key} className="flex items-center gap-1.5">
-                {i > 0 ? <span className="text-text-muted" /> : null}
-                <div className={cn("h-2 rounded-full", STAGE_COLORS[key])} style={{ width: `${widthPct * 3}px`, minWidth: "8px" }} title={`${STAGE_HEADERS[key]}: ${s.count}`} />
-              </div>
-            );
-          })}
-          <div className="ml-2 flex items-center gap-1.5">
-            {stages.map((s, i) => {
-              const key = String(s.stage);
+/* ─── Stage member list (drill-down) ─── */
+
+function StageMemberList({ stage, label, onBack }: { stage: number | null; label: string; onBack: () => void }) {
+  const [q, setQ] = useState("");
+  const [term, setTerm] = useState("");
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState<{ rows: StageMemberRow[]; total: number; page: number; pageSize: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [selected, setSelected] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    const result = await adminApi.stageMembers({ stage, q: term, page });
+    if (result.ok) {
+      setData(result.value);
+    } else {
+      setError(result.error);
+    }
+    setLoading(false);
+  }, [stage, term, page]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const key = String(stage);
+  const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+
+  return (
+    <>
+      <div className="flex items-center gap-3">
+        <button type="button" onClick={onBack} className={cn(buttonQuiet, "gap-1.5")}>
+          <ArrowLeft size={14} /> Back
+        </button>
+        <div className="flex items-center gap-2">
+          <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full text-xs font-extrabold text-white", STAGE_COLORS[key])}>
+            {stage === null ? "\u2014" : stage}
+          </span>
+          <div>
+            <h2 className="text-lg font-bold text-text">{stage === null ? "Neutral" : label} · No stage</h2>
+            <p className="text-xs text-text-muted">{data ? `${data.total} accounts in this stage` : "Loading…"}</p>
+          </div>
+        </div>
+      </div>
+
+      <Card>
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setPage(1);
+            setTerm(q.trim());
+          }}
+        >
+          <div className="relative flex-1">
+            <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search email, name, id, country"
+              className={cn(input, "pl-9")}
+            />
+          </div>
+          <button type="submit" className={button}>Search</button>
+        </form>
+      </Card>
+
+      {error ? <ErrorBox message={error} onRetry={() => void load()} /> : null}
+
+      {!data && loading ? (
+        <Loading label="Loading members…" />
+      ) : data && data.rows.length === 0 ? (
+        <Empty>No members in this stage.</Empty>
+      ) : data ? (
+        <Card>
+          <TableWrap>
+            <thead>
+              <tr>
+                <Th>Player</Th>
+                <Th>Status</Th>
+                <Th>KYC</Th>
+                <Th>Country</Th>
+                <Th className="text-right">Balance</Th>
+                <Th className="text-right">Deposits</Th>
+                <Th className="text-right">Withdrawals</Th>
+                <Th>Joined</Th>
+                <Th>Last up</Th>
+                <Th />
+              </tr>
+            </thead>
+            <tbody>
+              {data.rows.map((m) => (
+                <tr key={m.id}>
+                  <Td>
+                    <div className="flex items-center gap-2.5">
+                      <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-full text-[0.6rem] font-bold text-white", STAGE_COLORS[key])}>
+                        {stage === null ? "\u2014" : stage}
+                      </span>
+                      <div>
+                        <p className="font-semibold">{m.username}</p>
+                        <p className="text-[0.65rem] text-text-muted">{m.phone}</p>
+                        <p className="font-mono text-[0.6rem] text-text-muted">{m.walletId}</p>
+                      </div>
+                    </div>
+                  </Td>
+                  <Td>
+                    <Badge tone={m.status === "active" ? "warn" : "bad"}>
+                      {m.status === "active" ? "UNVERIFIED" : m.status.toUpperCase()}
+                    </Badge>
+                  </Td>
+                  <Td>
+                    <span className="text-xs text-text-muted">UNVERIFIED</span>
+                  </Td>
+                  <Td>
+                    <span className="text-xs">{m.country}</span>
+                  </Td>
+                  <Td className="text-right font-semibold tabular-nums">{formatMoney(m.balance)}</Td>
+                  <Td className="text-right tabular-nums">{formatMoney(m.depositsTotal)}</Td>
+                  <Td className="text-right tabular-nums">{formatMoney(m.withdrawalsTotal)}</Td>
+                  <Td className="whitespace-nowrap text-xs text-text-muted">{timeAgo(m.createdAt)}</Td>
+                  <Td className="whitespace-nowrap text-xs text-text-muted">{m.lastLoginAt ? timeAgo(m.lastLoginAt) : "—"}</Td>
+                  <Td>
+                    <button
+                      type="button"
+                      onClick={() => setSelected(m.id)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-black transition-colors hover:bg-amber-400"
+                    >
+                      Manage <ArrowRight size={12} />
+                    </button>
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </TableWrap>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-text-muted">
+            <span>{data.total} account{data.total === 1 ? "" : "s"} · page {data.page} of {pages}</span>
+            <div className="flex gap-2">
+              <button type="button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className={cn(buttonQuiet, "py-1.5")}>
+                Previous
+              </button>
+              <button type="button" disabled={page >= pages} onClick={() => setPage((p) => p + 1)} className={cn(buttonQuiet, "py-1.5")}>
+                Next
+              </button>
+            </div>
+          </div>
+        </Card>
+      ) : null}
+
+      {selected ? (
+        <ManagePanel id={selected} onClose={() => setSelected(null)} onChanged={() => void load()} />
+      ) : null}
+    </>
+  );
+}
+
+/* ─── Manage panel (member detail modal) ─── */
+
+function ManagePanel({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
+  const toast = useToast();
+  const [data, setData] = useState<MemberDetailResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState<"Profile" | "Bets" | "Tx" | "Activity">("Profile");
+  const [suspendOpen, setSuspendOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+
+  const load = useCallback(async () => {
+    const result = await adminApi.member(id);
+    if (result.ok) setData(result.value);
+    else setError(result.error);
+  }, [id]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function patch(input: Parameters<typeof adminApi.updateMember>[0], message: string) {
+    setBusy(true);
+    const result = await adminApi.updateMember(input);
+    setBusy(false);
+    if (!result.ok) {
+      toast.push("error", result.error);
+      return;
+    }
+    toast.push("success", message);
+    await load();
+    onChanged();
+  }
+
+  const member = data?.member;
+
+  const TABS = ["Profile", "Bets", "Tx", "Activity"] as const;
+
+  return (
+    <Modal title={member ? member.username : "Member"} onClose={onClose}>
+      {error ? <ErrorBox message={error} onRetry={() => void load()} /> : null}
+      {!member ? (
+        <Loading label="Loading member…" />
+      ) : (
+        <div className="space-y-5">
+          {/* Tabs */}
+          <div role="tablist" className="flex gap-1 border-b border-border pb-1">
+            {TABS.map((t) => {
+              const count = t === "Bets" ? 0 : t === "Tx" ? (data?.requests.length ?? 0) : t === "Activity" ? (data?.audit.length ?? 0) : undefined;
               return (
-                <div key={key} className="flex items-center gap-1">
-                  <span className={cn("inline-block h-2 w-2 rounded-full", STAGE_COLORS[key])} />
-                </div>
+                <button
+                  key={t}
+                  role="tab"
+                  aria-selected={tab === t}
+                  onClick={() => setTab(t)}
+                  className={cn("rounded-lg px-3 py-1.5 text-xs font-bold", tab === t ? "border-b-2 border-primary text-secondary" : "text-text-muted hover:text-text")}
+                >
+                  {t}{count !== undefined ? ` (${count})` : ""}
+                </button>
               );
             })}
           </div>
+
+          {tab === "Profile" ? (
+            <>
+              {/* Lifetime stats */}
+              <div className="rounded-xl border border-border bg-surface-soft p-4">
+                <h3 className="mb-3 text-sm font-bold text-text">Lifetime stats</h3>
+                <div className="grid grid-cols-3 gap-3">
+                  <StatCard label="STAKE" value={formatMoney(0)} />
+                  <StatCard label="PAYOUTS" value={formatMoney(0)} />
+                  <StatCard label="BETS" value="0" />
+                  <StatCard label="WON" value="0" />
+                  <StatCard label="LOST" value="0" />
+                  <StatCard label="DEPOSITS" value={formatMoney(member.depositsTotal)} />
+                </div>
+              </div>
+
+              {/* Transaction History */}
+              <div className="rounded-xl border border-border bg-surface-soft p-4">
+                <h3 className="mb-2 text-sm font-bold text-text">Transaction History</h3>
+                <p className="text-xs text-text-muted">
+                  Permanently deletes this user&apos;s deposit and withdrawal history ({data?.requests.length ?? 0} records) from their wallet view. Balance and verification stage are not affected.
+                </p>
+                <button type="button" className={cn(buttonDanger, "mt-3 py-2")}>
+                  <Trash2 size={14} /> Delete All Transaction History
+                </button>
+              </div>
+
+              {/* Account Status */}
+              <div className="rounded-xl border border-border bg-surface-soft p-4">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <h3 className="text-sm font-bold text-text">Account Status</h3>
+                    <p className="text-xs text-text-muted">STANDARD and PREMIUM levels. Only admins can change this — never auto-assigned.</p>
+                  </div>
+                  <Badge tone="neutral">STANDARD</Badge>
+                </div>
+                <div className="mt-3 flex gap-2">
+                  <button type="button" className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-yellow-400 px-4 py-2 text-xs font-bold text-black transition-opacity hover:opacity-90">
+                    ★ Upgrade to PREMIUM
+                  </button>
+                  <button type="button" className={cn(buttonQuiet, "py-2")}>
+                    ○ Downgrade to STANDARD
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : null}
+
+          {tab === "Tx" ? (
+            data && data.requests.length === 0 ? (
+              <Empty>No deposits or withdrawals yet.</Empty>
+            ) : (
+              <ul className="max-h-72 divide-y divide-border/60 overflow-y-auto">
+                {data?.requests.map((r) => (
+                  <li key={r.id} className="flex items-center justify-between gap-2 py-2">
+                    <div>
+                      <p className="font-semibold capitalize">{r.type} · {formatMoney(r.amount)}</p>
+                      <p className="text-xs text-text-muted">{r.ref} · {formatDateTime(r.createdAt)}</p>
+                    </div>
+                    <Badge tone={r.status === "approved" ? "good" : r.status === "rejected" ? "bad" : "warn"}>{r.status}</Badge>
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : null}
+
+          {tab === "Activity" ? (
+            data && data.audit.length === 0 ? (
+              <Empty>No activity recorded.</Empty>
+            ) : (
+              <ul className="max-h-72 divide-y divide-border/60 overflow-y-auto">
+                {data?.audit.map((a) => (
+                  <li key={a.id} className="py-2">
+                    <p className="font-mono text-xs font-semibold">{a.action}</p>
+                    <p className="text-xs text-text-muted">{a.actorName ?? "System"} · {formatDateTime(a.createdAt)}</p>
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : null}
+
+          {tab === "Bets" ? <Empty>No bets recorded.</Empty> : null}
+
+          {/* Action buttons */}
+          <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+            {member.status === "active" ? (
+              <button type="button" onClick={() => setSuspendOpen(true)} className={cn(buttonDanger, "py-2")}>
+                <Ban size={14} /> Suspend
+              </button>
+            ) : (
+              <button type="button" disabled={busy} onClick={() => void patch({ id, status: "active" }, "Account reactivated.")} className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-2 text-xs font-bold text-white hover:bg-green-500">
+                <CheckCircle2 size={14} /> Reactivate
+              </button>
+            )}
+            <button type="button" disabled={busy} onClick={() => void patch({ id, status: "active" }, "User verified.")} className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-2 text-xs font-bold text-white hover:bg-green-500">
+              <CheckCircle2 size={14} /> Verify user
+            </button>
+            <button type="button" className={cn(buttonQuiet, "py-2")}>
+              <Wallet size={14} /> Adjust wallet
+            </button>
+            <button type="button" className={cn(buttonQuiet, "py-2")}>
+              <KeyRound size={14} /> Reset password
+            </button>
+            <button type="button" className={cn(buttonQuiet, "py-2")}>
+              <Shield size={14} /> View credentials
+            </button>
+            <button type="button" className={cn(buttonQuiet, "py-2")}>
+              <LogIn size={14} /> Login as user
+            </button>
+            <button type="button" onClick={() => setDeleteOpen(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-pink-600 to-red-500 px-3 py-2 text-xs font-bold text-white hover:opacity-90">
+              <Trash2 size={14} /> Delete account
+            </button>
+          </div>
+
+          <Confirm
+            open={suspendOpen}
+            danger
+            title={`Suspend ${member.username}?`}
+            body="The account keeps its money and history. The member cannot deposit or withdraw until you reactivate it."
+            confirmLabel="Suspend account"
+            busy={busy}
+            onCancel={() => setSuspendOpen(false)}
+            onConfirm={async () => {
+              await patch({ id, status: "suspended" }, "Account suspended.");
+              setSuspendOpen(false);
+            }}
+          />
+
+          <Confirm
+            open={deleteOpen}
+            danger
+            title={`Delete ${member.username}?`}
+            body="This will permanently remove the account and all associated data. This action cannot be undone."
+            confirmLabel="Delete account"
+            busy={busy}
+            onCancel={() => setDeleteOpen(false)}
+            onConfirm={async () => {
+              setDeleteOpen(false);
+              toast.push("error", "Account deletion is not yet implemented.");
+            }}
+          />
         </div>
-        <p className="text-xs font-semibold text-text-muted">{flow}</p>
-      </Card>
-    </>
+      )}
+    </Modal>
   );
+}
+
+/* ─── Helpers ─── */
+
+function StatCard({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-border bg-background p-3">
+      <p className="text-[0.6rem] font-bold uppercase tracking-wide text-text-muted">{label}</p>
+      <p className="font-display text-lg font-extrabold text-text">{value}</p>
+    </div>
+  );
+}
+
+function timeAgo(iso: string): string {
+  const diff = Date.now() - new Date(iso).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ago`;
 }

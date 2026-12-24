@@ -204,4 +204,34 @@ export const adminApi = {
     call<{ stages: { stage: number | null; label: string; count: number }[]; base: number }>(
       "/api/admin/stages",
     ),
+  stageMembers: (params: { stage: number | null; q?: string; page?: number }) =>
+    call<StageMembersResponse>(
+      `/api/admin/stages?${qs({ stage: params.stage === null ? "null" : params.stage, q: params.q, page: params.page })}`,
+    ),
 };
+
+export interface StageMemberRow {
+  id: string;
+  username: string;
+  phone: string;
+  walletId: string;
+  email: string;
+  status: "active" | "suspended";
+  balance: number;
+  country: string;
+  createdAt: string;
+  lastLoginAt: string | null;
+  stage: number | null;
+  blocked: boolean;
+  depositsTotal: number;
+  withdrawalsTotal: number;
+}
+
+export interface StageMembersResponse {
+  label: string;
+  stage: number | null;
+  rows: StageMemberRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
