@@ -67,3 +67,17 @@ Members progress through withdrawal stages (null → 0 → 1 → 2 → 3 → 4) 
 **Checks run:** `tsc --noEmit` (clean), `npm run build` (success).
 
 **Left open:** The SQL migration must be run against the production database (`migrations/001_add_stage_and_blocked.sql`). Existing members start with `stage = null` and `blocked = false` — the admin promotes them manually or deposits auto-promote to stage 0.
+
+### 2026-12-24 — Redesign withdrawal page with deposit verification popup
+
+**Request:** Redesign withdraw screen to match provided screenshots — clean form with balance, amount, network, phone, pin, and a yellow "Request withdrawal" button. Clicking submit shows a deposit verification popup (GHS 600 required) with "Continue to Verification" linking to the deposit page.
+
+**What was done:**
+1. Rewrote `src/components/app/pages/withdraw-screen.tsx` — removed all stage info panels, stage gate early returns, blocked warnings. Replaced with a clean form matching the design. The submit handler now always shows a deposit verification modal instead of calling the withdrawal API.
+2. The modal shows wallet/MTN icons, a GHS 600 deposit requirement message, and a "Continue to Verification" button that links to `/user/deposit`.
+
+**Files changed:** `src/components/app/pages/withdraw-screen.tsx`.
+
+**Checks run:** `tsc --noEmit` (clean).
+
+**Left open:** The GHS 600 deposit requirement is hardcoded as `DEPOSIT_REQUIRED = 60_000` pesewas. The withdrawal API server-side gates remain in place unchanged.

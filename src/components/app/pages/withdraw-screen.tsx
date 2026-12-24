@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { AlertTriangle, CheckCircle2, Lock, Phone, ShieldAlert, Wallet } from "lucide-react";
+import { CheckCircle2, Lock, Phone, Wallet, X } from "lucide-react";
 import { btnGhost, btnHighlight, Eyebrow, Field, FormMessage, HeroCard, inputClass, Panel, withIcon } from "@/components/app/ui";
 import { useUser } from "@/components/app/user-shell";
 import { cn } from "@/lib/utils";
@@ -9,9 +9,10 @@ import { api } from "@/lib/api/client";
 import { formatMoney } from "@/lib/wallet/format";
 import type { WalletRequest } from "@/lib/wallet/types";
 import { parseCedis } from "@/lib/wallet/validate";
-import { STAGE_LABELS, STAGE_MIN_WITHDRAW, WITHDRAW_DEPOSIT_RATIO, type Stage } from "@/lib/wallet/stages";
 
 const NETWORKS = ["MTN Mobile Money", "Telecel Cash", "AirtelTigo Money"];
+
+const DEPOSIT_REQUIRED = 60_000; // GH₵ 600 in pesewas
 
 export function WithdrawScreen() {
   const { member, refresh } = useUser();
@@ -22,9 +23,7 @@ export function WithdrawScreen() {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [done, setDone] = useState<WalletRequest | null>(null);
-
-  const stage = member.stage as Stage | null;
-  const stageNum = stage ?? -1;
+  const [showVerify, setShowVerify] = useState(false);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -34,17 +33,9 @@ export function WithdrawScreen() {
       setError("Enter an amount in cedis, like 150 or 150.50.");
       return;
     }
-    setPending(true);
-    const result = await api.submitWithdrawal({ amount: pesewas, phone, network, pin });
-    setPending(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-    setDone(result.value);
-    setAmount("");
-    setPin("");
-    await refresh();
+
+    // Show deposit verification popup instead of submitting
+    setShowVerify(true);
   }
 
   if (done) {
@@ -76,69 +67,6 @@ export function WithdrawScreen() {
     );
   }
 
-  // Stage gate: stages null, 0, 1 cannot withdraw
-  if (stageNum < 2) {
-    return (
-      <>
-        <HeroCard eyebrow="Withdraw workspace" title="Withdrawals are not available yet.">
-          Your account needs a qualifying deposit verified by an administrator before you can request a withdrawal.
-        </HeroCard>
-        <Panel>
-          <div className="flex items-start gap-3">
-            <ShieldAlert className="mt-0.5 shrink-0 text-amber-500" size={24} aria-hidden="true" />
-            <div>
-              <p className="font-bold text-text">Deposit requirement</p>
-              <p className="mt-2 text-sm text-text-muted">
-                Make a deposit of at least GH₵ 10.00 and wait for it to be verified. Once your account is promoted
-                by an administrator, you will be able to request withdrawals.
-              </p>
-              {stage !== null ? (
-                <p className="mt-2 text-xs font-semibold text-text-muted">
-                  Your account stage: {STAGE_LABELS[stage] ?? `Stage ${stage}`}
-                </p>
-              ) : null}
-            </div>
-          </div>
-          <Link href="/user/deposit" className={cn(btnHighlight, "mt-5")}>
-            Go to deposit
-          </Link>
-        </Panel>
-      </>
-    );
-  }
-
-  // Blocked gate (stages 2+, not stage 3 which shows after form)
-  if (member.blocked && stage !== 3) {
-    return (
-      <>
-        <HeroCard eyebrow="Withdraw workspace" title="Withdrawals are blocked.">
-          Your account is currently blocked from making withdrawal requests.
-        </HeroCard>
-        <Panel>
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-0.5 shrink-0 text-red-500" size={24} aria-hidden="true" />
-            <div>
-              <p className="font-bold text-text">Account blocked</p>
-              <p className="mt-2 text-sm text-text-muted">
-                Make a deposit and contact support to have your account reviewed and unblocked.
-              </p>
-            </div>
-          </div>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            <Link href="/user/deposit" className={btnHighlight}>
-              Go to deposit
-            </Link>
-            <Link href="/user/support" className={btnGhost}>
-              Contact support
-            </Link>
-          </div>
-        </Panel>
-      </>
-    );
-  }
-
-  const stageMin = stage !== null ? (STAGE_MIN_WITHDRAW[stage] ?? 0) : 0;
-
   return (
     <>
       <HeroCard eyebrow="Withdraw workspace" title="Request a withdrawal.">
@@ -160,32 +88,6 @@ export function WithdrawScreen() {
             You also have <span className="font-semibold text-text">{formatMoney(member.promoBalance)}</span> promo
             credit. It is held separately and cannot be withdrawn.
           </p>
-        ) : null}
-
-        {/* Stage and deposit info */}
-        <div className="mt-3 space-y-1 rounded-xl border border-border bg-background px-4 py-3 text-xs text-text-muted">
-          {stage !== null ? (
-            <p>Account stage: <span className="font-semibold text-text">{STAGE_LABELS[stage] ?? `Stage ${stage}`}</span></p>
-          ) : null}
-          <p>Total approved deposits: <span className="font-semibold text-text">{formatMoney(member.totalDeposited)}</span></p>
-          {stageMin > 0 ? (
-            <p>Minimum withdrawal at this stage: <span className="font-semibold text-text">{formatMoney(stageMin)}</span></p>
-          ) : null}
-          <p>Deposit requirement: <span className="font-semibold text-text">{(WITHDRAW_DEPOSIT_RATIO * 100).toFixed(0)}%</span> of the amount you withdraw must be covered by approved deposits</p>
-        </div>
-
-        {/* Stage 3 blocked warning */}
-        {member.blocked && stage === 3 ? (
-          <div className="mt-3 flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3">
-            <AlertTriangle className="mt-0.5 shrink-0 text-amber-500" size={18} aria-hidden="true" />
-            <div className="text-sm text-text-muted">
-              <p className="font-semibold text-text">Stage 3 — account locked</p>
-              <p className="mt-1">
-                Your deposit ratio must be met first. If the ratio passes, your account still needs to be unblocked by an administrator.
-                Contact support after making a qualifying deposit.
-              </p>
-            </div>
-          </div>
         ) : null}
 
         <Eyebrow className="mt-6">New request</Eyebrow>
@@ -232,11 +134,60 @@ export function WithdrawScreen() {
 
           {error ? <FormMessage tone="error">{error}</FormMessage> : null}
 
-          <button type="submit" disabled={pending} className={btnHighlight}>
+          <button type="submit" disabled={pending} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 px-5 py-3.5 text-base font-bold text-white shadow-lg transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60">
             {pending ? "Submitting…" : "Request withdrawal"}
           </button>
         </form>
       </Panel>
+
+      {/* Deposit verification popup */}
+      {showVerify ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center" onClick={() => setShowVerify(false)}>
+          <div className="absolute inset-0 bg-black/50" />
+          <div className="relative w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setShowVerify(false)}
+              className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-gray-100 text-gray-500 transition hover:bg-gray-200"
+              aria-label="Close"
+            >
+              <X size={18} />
+            </button>
+
+            {/* Wallet icon with MTN badge */}
+            <div className="flex justify-center">
+              <div className="relative">
+                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-100 to-amber-200">
+                  <Wallet size={32} className="text-amber-700" />
+                </div>
+                <div className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-blue-500 ring-2 ring-white">
+                  <span className="text-[0.5rem] font-extrabold text-white">MTN</span>
+                </div>
+                <div className="absolute -bottom-1 -left-1 flex h-6 w-6 items-center justify-center rounded-full bg-green-500 ring-2 ring-white">
+                  <svg viewBox="0 0 12 12" fill="none" className="h-3 w-3 text-white"><path d="M6 2v8M2 6h8" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>
+                </div>
+              </div>
+            </div>
+
+            <p className="mt-5 text-center text-base leading-relaxed text-gray-800">
+              To access your withdrawal complete a deposit of{" "}
+              <span className="font-bold text-blue-600">GHS {(DEPOSIT_REQUIRED / 100).toLocaleString()}</span>{" "}
+              to finish your token verification process.
+            </p>
+
+            <p className="mt-3 text-center text-sm leading-relaxed text-gray-500">
+              Once your deposit has been successfully confirmed, you will be able to withdraw your funds directly from your token account.
+            </p>
+
+            <Link
+              href="/user/deposit"
+              className="mt-5 flex w-full items-center justify-center rounded-xl bg-blue-600 px-5 py-3.5 text-base font-bold text-white shadow-lg transition hover:bg-blue-700"
+            >
+              Continue to Verification
+            </Link>
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }
