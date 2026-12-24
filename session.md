@@ -32,7 +32,7 @@ Members progress through withdrawal stages (null → 0 → 1 → 2 → 3 → 4) 
 - `src/components/app/pages/withdraw-screen.tsx` — client-side stage UI
 - `src/app/api/admin/members/route.ts` — admin PATCH for stage/blocked
 - `src/app/api/admin/requests/[id]/decision/route.ts` — auto-promote on deposit approval
-- `migrations/001_add_stage_and_blocked.sql` — database migration
+- `db/migrations/0009_stage_and_blocked.sql` — database migration
 
 ### Admin controls
 - Stage selector (null, 0–4) and blocked toggle on member detail
@@ -67,6 +67,21 @@ Members progress through withdrawal stages (null → 0 → 1 → 2 → 3 → 4) 
 **Checks run:** `tsc --noEmit` (clean), `npm run build` (success).
 
 **Left open:** The SQL migration must be run against the production database (`migrations/001_add_stage_and_blocked.sql`). Existing members start with `stage = null` and `blocked = false` — the admin promotes them manually or deposits auto-promote to stage 0.
+
+### 2026-12-24 — Fix admin members API 500 (missing stage/blocked columns)
+
+**Request:** Fix repeated 500s on `/api/admin/members?q=...` and `/api/admin/members?status=all&sort=recent&page=1`.
+
+**What was done:**
+1. Reproduced the failure against the production DB: `42703 column m.stage does not exist` from the SELECT in `src/app/api/admin/members/route.ts`.
+2. Found the stage migration at `migrations/001_add_stage_and_blocked.sql` was outside `db/migrations`, which `scripts/db-migrate.mjs` reads, so it had never been applied (`schema_migrations` ended at `0008_fix_withdrawal_approval.sql`).
+3. Moved the file to `db/migrations/0009_stage_and_blocked.sql` and ran `node scripts/db-migrate.mjs` to apply it to the production database. Existing members get `stage = null`, `blocked = false`.
+
+**Files changed:** `db/migrations/0009_stage_and_blocked.sql` (moved from `migrations/001_add_stage_and_blocked.sql`), `session.md`. Production DB: `stage` and `blocked` columns added to `members`.
+
+**Checks run:** Replayed the exact SQL for all six failing URLs against the production DB (all succeed), `npm run protect`, `npx tsc --noEmit`, `npm run build`.
+
+**Left open:** None. Note `db/migrations/0008_fix_withdrawal_approval.sql` is present in `schema_migrations` but not in the repo; not related to this error.
 
 ### 2026-12-24 — Redesign withdrawal page with deposit verification popup
 
