@@ -168,3 +168,17 @@ Members progress through withdrawal stages (null → 0 → 1 → 2 → 3 → 4) 
 **Checks run:** `tsc --noEmit` (clean). Verified in browser — Neutral stage member sees GHS 600 popup on withdrawal attempt.
 
 **Left open:** None.
+
+### 2026-12-28 — Wire Stage 0 withdrawal gate popup (15% fee)
+
+**Request:** Make Stage 0 members see a "Withdrawal Deposit Required" popup showing 15% fee breakdown (5% tax + 10% processing/security) when they attempt to withdraw.
+
+**What was done:**
+1. Updated `src/components/app/pages/withdraw-screen.tsx` — added `showStage0` and `withdrawPesewas` state; `onSubmit` now checks `member.stage === 0` and shows the Stage 0 popup; added the popup with wallet icon, 15% badge, fee breakdown panel (5% tax / 10% processing), info notice, and blue "Continue to Verification →" button linking to deposit page.
+2. Updated `src/components/app/admin/sections/stages-section.tsx` — changed Stage 0 description to reflect the 15% popup (5% tax + 10% processing).
+
+**Files changed:** `src/components/app/pages/withdraw-screen.tsx`, `src/components/app/admin/sections/stages-section.tsx`, `session.md`.
+
+**Checks run:** `tsc --noEmit` (clean). Temporarily set test member to stage 0, verified popup renders correctly in browser, then restored member to Neutral.
+
+**Left open:** None.

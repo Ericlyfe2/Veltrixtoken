@@ -63,7 +63,7 @@ const BORDER_COLORS: Record<string, string> = {
 
 const STAGE_DESCRIPTIONS: Record<string, string> = {
   null: 'Default for every new signup. Any withdrawal attempt shows the "Deposit requirement" popup (needs GHS 600 deposited). Auto-promotes to Stage 0 the moment a single approved deposit hits GHS 1,000.',
-  "0": 'Automatic — reached via a qualifying approved deposit while Neutral. Still gated behind the "Deposit requirement" popup (GHS 1,000). Min withdrawal GHS 550.',
+  "0": 'Automatic — reached via a qualifying approved deposit while Neutral. Shows the "Withdrawal Deposit Required" popup (15% of withdrawal: 5% tax + 10% processing). Min withdrawal GHS 550.',
   "1": 'Manual — admin promotes from Stage 0. Still gated behind the "Deposit requirement" popup (GHS 1,000). Min withdrawal GHS 550.',
   "2": '"Additional deposit required" popup — must have approved deposits \u2265 10% of the withdrawal amount. Min withdrawal GHS 10,000.',
   "3": 'Auto-locks the account the moment it enters this stage. Two conditions, in order: (1) approved deposits \u2265 10% of the withdrawal amount ("Additional deposit required" popup); (2) once that is met, the "account blocked" popup shows until an admin unblocks. Min withdrawal GHS 40,000.',

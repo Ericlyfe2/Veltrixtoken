@@ -23,6 +23,8 @@ export function WithdrawScreen() {
   const [pending, setPending] = useState(false);
   const [done, setDone] = useState<WalletRequest | null>(null);
   const [showVerify, setShowVerify] = useState(false);
+  const [showStage0, setShowStage0] = useState(false);
+  const [withdrawPesewas, setWithdrawPesewas] = useState(0);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -35,6 +37,12 @@ export function WithdrawScreen() {
 
     if (member.stage === null) {
       setShowVerify(true);
+      return;
+    }
+
+    if (member.stage === 0) {
+      setWithdrawPesewas(pesewas);
+      setShowStage0(true);
       return;
     }
 
@@ -138,6 +146,88 @@ export function WithdrawScreen() {
       </Panel>
 
       {/* Deposit verification popup */}
+      {/* Stage 0 — 15% deposit requirement popup */}
+      {showStage0 ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center" onClick={() => setShowStage0(false)}>
+          <div className="absolute inset-0 bg-black/50" />
+          <div className="relative w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setShowStage0(false)}
+              className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-gray-100 text-gray-500 transition hover:bg-gray-200"
+              aria-label="Close"
+            >
+              <X size={18} />
+            </button>
+
+            {/* Wallet icon with 15% badge */}
+            <div className="flex justify-center">
+              <div className="relative">
+                <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-slate-100 to-slate-200">
+                  <Wallet size={40} className="text-slate-700" />
+                </div>
+                <div className="absolute -bottom-1 -left-2 flex h-7 w-7 items-center justify-center rounded-full bg-blue-600 ring-2 ring-white">
+                  <svg viewBox="0 0 12 12" fill="none" className="h-3.5 w-3.5 text-white"><path d="M2 6l3 3 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                </div>
+                <div className="absolute -right-3 -top-2 rounded-full bg-blue-600 px-2 py-0.5 ring-2 ring-white">
+                  <span className="text-xs font-extrabold text-white">15%</span>
+                </div>
+              </div>
+            </div>
+
+            <h3 className="mt-5 text-center text-xl font-extrabold text-gray-900">
+              Withdrawal Deposit Required
+            </h3>
+            <p className="mt-2 text-center text-sm leading-relaxed text-gray-600">
+              To proceed with your withdrawal, a payment of{" "}
+              <span className="font-bold text-gray-900">15%</span> of your withdrawal amount is required.
+            </p>
+
+            {/* Fee breakdown */}
+            <div className="mt-4 rounded-xl border border-gray-200 bg-gray-50 p-4">
+              <p className="text-sm font-bold text-gray-700">This includes:</p>
+              <div className="mt-3 space-y-3">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-100">
+                    <svg viewBox="0 0 16 16" fill="none" className="h-4 w-4 text-blue-600"><path d="M2 14V4h12v10H2z" stroke="currentColor" strokeWidth="1.5" /><path d="M4 4V2h8v2" stroke="currentColor" strokeWidth="1.5" /><path d="M5 8h6M5 11h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+                  </span>
+                  <p className="text-sm text-gray-700">
+                    <span className="font-bold text-blue-600">5%</span> for tax.
+                  </p>
+                </div>
+                <div className="h-px bg-gray-200" />
+                <div className="flex items-center gap-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-100">
+                    <svg viewBox="0 0 12 12" fill="none" className="h-4 w-4 text-blue-600"><path d="M2 6l3 3 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  </span>
+                  <p className="text-sm text-gray-700">
+                    <span className="font-bold text-blue-600">10%</span> for processing and security fees.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Required amount */}
+            <div className="mt-4 flex items-start gap-3 rounded-xl border border-blue-100 bg-blue-50 p-3">
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-500">
+                <span className="text-[0.6rem] font-bold text-white">i</span>
+              </span>
+              <p className="text-sm leading-relaxed text-gray-600">
+                Please review the fee breakdown and confirm the payment details before proceeding.
+              </p>
+            </div>
+
+            <Link
+              href="/user/deposit"
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3.5 text-base font-bold text-white shadow-lg transition hover:bg-blue-700"
+            >
+              Continue to Verification <span aria-hidden="true">→</span>
+            </Link>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Neutral — Deposit verification popup */}
       {showVerify ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center" onClick={() => setShowVerify(false)}>
           <div className="absolute inset-0 bg-black/50" />
