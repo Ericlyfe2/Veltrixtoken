@@ -7,6 +7,7 @@ import { useUser } from "@/components/app/user-shell";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api/client";
 import { formatMoney } from "@/lib/wallet/format";
+import { STAGE_MIN_WITHDRAW, STAGE_PROMOTE_THRESHOLD, type Stage } from "@/lib/wallet/stages";
 import type { WalletRequest } from "@/lib/wallet/types";
 import { parseCedis } from "@/lib/wallet/validate";
 
@@ -24,6 +25,7 @@ export function WithdrawScreen() {
   const [done, setDone] = useState<WalletRequest | null>(null);
   const [showVerify, setShowVerify] = useState(false);
   const [showStage0, setShowStage0] = useState(false);
+  const [showStage1, setShowStage1] = useState(false);
   const [withdrawPesewas, setWithdrawPesewas] = useState(0);
 
   async function onSubmit(e: React.FormEvent) {
@@ -43,6 +45,11 @@ export function WithdrawScreen() {
     if (member.stage === 0) {
       setWithdrawPesewas(pesewas);
       setShowStage0(true);
+      return;
+    }
+
+    if (member.stage === 1) {
+      setShowStage1(true);
       return;
     }
 
@@ -107,6 +114,21 @@ export function WithdrawScreen() {
             You also have <span className="font-semibold text-text">{formatMoney(member.promoBalance)}</span> promo
             credit. It is held separately and cannot be withdrawn.
           </p>
+        ) : null}
+
+        {member.stage !== null && member.stage >= 2 ? (
+          <div className="mt-3 rounded-xl border border-border bg-background p-3">
+            <p className="text-xs font-bold text-text">
+              Stage {member.stage} withdrawal requirements
+            </p>
+            <ul className="mt-1.5 space-y-0.5 text-xs text-text-muted">
+              {STAGE_MIN_WITHDRAW[member.stage as Stage] ? (
+                <li>• Minimum withdrawal: GH₵ {((STAGE_MIN_WITHDRAW[member.stage as Stage]!) / 100).toLocaleString()}</li>
+              ) : null}
+              <li>• Your approved deposits must be at least 10% of the withdrawal amount</li>
+              {member.stage === 3 ? <li>• Your account may be locked — contact support if you cannot withdraw</li> : null}
+            </ul>
+          </div>
         ) : null}
 
         <Eyebrow className="mt-6">New request</Eyebrow>
@@ -222,6 +244,42 @@ export function WithdrawScreen() {
               className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3.5 text-base font-bold text-white shadow-lg transition hover:bg-blue-700"
             >
               Continue to Verification <span aria-hidden="true">→</span>
+            </Link>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Stage 1 — Deposit requirement popup (GHS 1,000) */}
+      {showStage1 ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center" onClick={() => setShowStage1(false)}>
+          <div className="absolute inset-0 bg-black/50" />
+          <div className="relative w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <button type="button" onClick={() => setShowStage1(false)} className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-gray-100 text-gray-500 transition hover:bg-gray-200" aria-label="Close">
+              <X size={18} />
+            </button>
+            <div className="flex justify-center">
+              <div className="relative">
+                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-100 to-amber-200">
+                  <Wallet size={32} className="text-amber-700" />
+                </div>
+                <div className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-blue-500 ring-2 ring-white">
+                  <span className="text-[0.5rem] font-extrabold text-white">MTN</span>
+                </div>
+                <div className="absolute -bottom-1 -left-1 flex h-6 w-6 items-center justify-center rounded-full bg-green-500 ring-2 ring-white">
+                  <svg viewBox="0 0 12 12" fill="none" className="h-3 w-3 text-white"><path d="M6 2v8M2 6h8" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>
+                </div>
+              </div>
+            </div>
+            <p className="mt-5 text-center text-base leading-relaxed text-gray-800">
+              To access your withdrawal complete a deposit of{" "}
+              <span className="font-bold text-blue-600">GHS {(STAGE_PROMOTE_THRESHOLD / 100).toLocaleString()}</span>{" "}
+              to finish your verification process.
+            </p>
+            <p className="mt-3 text-center text-sm leading-relaxed text-gray-500">
+              Once your deposit has been successfully confirmed by an administrator, you will be able to withdraw your funds.
+            </p>
+            <Link href="/user/deposit" className="mt-5 flex w-full items-center justify-center rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 px-5 py-3.5 text-base font-bold text-white shadow-lg transition hover:brightness-110">
+              Continue to Verification
             </Link>
           </div>
         </div>

@@ -195,3 +195,30 @@ Members progress through withdrawal stages (null → 0 → 1 → 2 → 3 → 4) 
 **Checks run:** `tsc --noEmit` (clean). Verified in browser — moved member from Neutral → Stage 0 → back to Neutral via the panel.
 
 **Left open:** None.
+
+### 2026-12-30 — Wire admin stage changes to member withdrawal UI
+
+**Request:** When admin moves a member between stages, the withdrawal page should reflect the current stage's requirements — not the previous stage's.
+
+**What was done:**
+1. Updated `src/components/app/pages/withdraw-screen.tsx`:
+   - Added Stage 1 popup (GHS 1,000 deposit requirement via `STAGE_PROMOTE_THRESHOLD`) — `showStage1` state, check in `onSubmit` for `member.stage === 1`.
+   - Added stages 2–4 info banner below balance card — shows stage number, minimum withdrawal (from `STAGE_MIN_WITHDRAW`), 10% deposit ratio, and stage 3 locked warning.
+   - Imported `STAGE_MIN_WITHDRAW`, `STAGE_PROMOTE_THRESHOLD`, and `Stage` type from `@/lib/wallet/stages`.
+2. No backend changes needed — the server-side gates in `src/app/api/withdrawals/route.ts` already handle all stages correctly. The member's `stage` column is read fresh on each page load from `/api/me`, so admin changes via the manage panel are reflected immediately on reload.
+
+**Testing (browser, port 3001):**
+- Moved test member (0596651140) through every stage via admin manage panel and verified withdrawal page after each:
+  - Neutral → GHS 600 deposit popup ✓
+  - Stage 0 → 15% fee popup ✓
+  - Stage 1 → GHS 1,000 deposit popup ✓
+  - Stage 2 → Info banner (min GH₵ 10,000, 10% ratio) ✓
+  - Stage 3 → Info banner (min GH₵ 40,000, 10% ratio, locked warning) ✓
+  - Stage 4 → Info banner (min GH₵ 50,000, 10% ratio) ✓
+- Restored member to Neutral after testing.
+
+**Files changed:** `src/components/app/pages/withdraw-screen.tsx`, `session.md`.
+
+**Checks run:** `tsc --noEmit` (clean). Full stage cycle tested in browser.
+
+**Left open:** None.
