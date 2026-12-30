@@ -498,6 +498,55 @@ function ManagePanel({ id, onClose, onChanged }: { id: string; onClose: () => vo
                   </button>
                 </div>
               </div>
+
+              {/* Verification stage */}
+              <div className="rounded-xl border border-border bg-surface-soft p-4">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <h3 className="text-sm font-bold text-text">Verification stage</h3>
+                    <p className="text-xs text-text-muted">Gates deposit/withdraw popups. Neutral → 0 is automatic; every move after that is manual, one stage at a time.</p>
+                  </div>
+                  <Badge tone={member.stage === null ? "neutral" : member.stage >= 3 ? "good" : "info"}>
+                    {member.stage === null ? "Neutral · No stage" : `Stage ${member.stage}`}
+                  </Badge>
+                </div>
+                <div className="mt-3 flex gap-2">
+                  {member.stage === null ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void patch({ id, stage: 0 }, "Moved to Stage 0.")}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-violet-600 to-cyan-400 px-4 py-2 text-xs font-bold text-white transition-opacity hover:opacity-90"
+                    >
+                      Move to Stage 0
+                    </button>
+                  ) : (
+                    <>
+                      {member.stage < 4 ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void patch({ id, stage: member.stage! + 1 }, `Moved to Stage ${member.stage! + 1}.`)}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-violet-600 to-cyan-400 px-4 py-2 text-xs font-bold text-white transition-opacity hover:opacity-90"
+                        >
+                          Move to Stage {member.stage + 1}
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          const prev = member.stage === 0 ? null : member.stage! - 1;
+                          void patch({ id, stage: prev }, prev === null ? "Moved to Neutral." : `Moved to Stage ${prev}.`);
+                        }}
+                        className={cn(buttonQuiet, "py-2")}
+                      >
+                        ← back
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
             </>
           ) : null}
 

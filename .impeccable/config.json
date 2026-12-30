@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "ai-color-palette",
+        "value": "*",
+        "files": [
+          "src/components/app/admin/sections/stages-section.tsx"
+        ],
+        "createdAt": "2026-12-30T12:25:17.545Z",
+        "reason": "Matches user-provided design mockup gradient"
+      }
+    ]
+  }
+}

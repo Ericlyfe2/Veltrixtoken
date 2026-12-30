@@ -182,3 +182,16 @@ Members progress through withdrawal stages (null → 0 → 1 → 2 → 3 → 4) 
 **Checks run:** `tsc --noEmit` (clean). Temporarily set test member to stage 0, verified popup renders correctly in browser, then restored member to Neutral.
 
 **Left open:** None.
+
+### 2026-12-30 — Add Verification stage panel to admin manage modal
+
+**Request:** Build a panel in the admin manage modal to manually move members through stages.
+
+**What was done:**
+1. Added "Verification stage" panel to `ManagePanel` in `src/components/app/admin/sections/stages-section.tsx` — shows current stage badge, description, "Move to Stage N" button (up) and "← back" button (down). Uses existing `patch()` → `adminApi.updateMember({ stage })` path (no API changes needed).
+
+**Files changed:** `src/components/app/admin/sections/stages-section.tsx`, `session.md`.
+
+**Checks run:** `tsc --noEmit` (clean). Verified in browser — moved member from Neutral → Stage 0 → back to Neutral via the panel.
+
+**Left open:** None.
