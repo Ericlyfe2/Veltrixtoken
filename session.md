@@ -222,3 +222,17 @@ Members progress through withdrawal stages (null → 0 → 1 → 2 → 3 → 4) 
 **Checks run:** `tsc --noEmit` (clean). Full stage cycle tested in browser.
 
 **Left open:** None.
+
+### 2026-12-30 — Admin sign-in from `/auth/login` should open the admin side
+
+**Request:** Signing in with admin credentials at `/auth/login` should go to `/admin` without typing it in the URL.
+
+**Found:** `src/components/auth/auth-portal.tsx` already does this (since commit `9c10e5c0`): a sign-in without "@" goes through `/api/admin/login` and then `/admin`; an email sign-in or an existing session goes to `/admin` when the role is `admin`. `0596651140` is the only admin account, the audit log shows `admin_login` for it (latest 15:52 UTC), and Vercel deployed `2cbb440c` successfully.
+
+**Done:** No code change.
+
+**Files changed:** `session.md`.
+
+**Checks run:** Read-only database query of roles and `admin_login` audit rows; Vercel deployment status.
+
+**Left open:** None. The owner signed in with the admin account and confirmed landing on `/admin`.
